@@ -1,0 +1,40 @@
+# tactiq.io free youtube transcript
+# Vendas - Cancelamento de Venda
+# https://www.youtube.com/watch/dtocPRBWr7c
+
+00:00:00.000 o
+00:00:01.070 cancelamento de vendas no Paquistão é
+00:00:03.689 possível cancelar as vendas mas não
+00:00:05.700 exclui elas definitivamente o sistema
+00:00:08.730 foi formatado desta maneira para que
+00:00:10.710 agência tenha todos os registros de
+00:00:12.809 vendas sem exceção e consiga
+00:00:15.420 contabilizar esses cancelamentos
+00:00:17.480 para cancelar uma venda primeiramente é
+00:00:20.250 necessário excluir todos os títulos de
+00:00:22.320 pagamentos e recebimentos contidos nesta
+00:00:24.590 para tanto basta entrar na tela de
+00:00:27.269 pagamento o cliente a agência e
+00:00:29.099 pagamento fornecedor agência e conferir
+00:00:31.859 se a títulos lançados
+00:00:34.170 e se houverem receita abaixo de
+00:00:36.929 pagamento clicando nos quadrinhos de
+00:00:38.969 pago depois usa exclua clicando no ícone
+00:00:43.019 de lixinho que aparecerá no canto
+00:00:44.940 direito de cada título
+00:00:51.060 E aí
+00:00:54.410 E aí
+00:00:56.520 e
+00:00:58.700 posteriormente é necessário voltar aos
+00:01:01.530 passageiros da venda clicando no botão
+00:01:03.840 voltar venda no rodapé da página clique
+00:01:07.500 no ícone de lixinho à frente de cada um
+00:01:10.050 dos Viajantes do lado direito da tela
+00:01:13.210 e por fim na barra horizontal verde onde
+00:01:16.330 está escrito o tipo de produto clique no
+00:01:19.090 x que fica à direita desta faça isto
+00:01:22.780 para todos os produtos e então salve à
+00:01:25.360 venda
+00:01:26.650 e voltando no menu vendas virar que o
+00:01:29.620 Card desta venda que acabou de cancelar
+00:01:32.080 aparecerá na cor cinza escrito cancelada
