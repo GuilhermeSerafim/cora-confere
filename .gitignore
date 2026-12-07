@@ -1,0 +1,11 @@
+# Configuração e sessões locais da agência
+.env
+.env.*
+!.env.example
+.playwright-cli/
+playwright/.auth/
+storageState.json
+
+# Fontes privadas de descoberta. O resumo com referências por minuto está em docs/context/.
+/docs/context/meet-descoberta-gil.txt
+/docs/context/gil-travel-paxpro.md
