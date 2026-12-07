@@ -8,7 +8,9 @@ Gil quer aproveitar os dados de uma confirmação de hospedagem para preencher u
 
 ## Alternativas consideradas
 
-A extração por regras locais permite reconhecer rótulos de um formato conhecido sem custo de inferência. Mudanças nos rótulos podem exigir ajustes. Um modelo de IA pode interpretar variações de redação, mas também pode extrair um valor incorreto. A qualidade com as confirmações da agência ainda precisa ser medida.
+Regras fixas de extração funcionam bem quando o fornecedor mantém um modelo estável de e-mail. São fáceis de testar e dispensam o custo por chamada ao modelo. A razão para experimentar IA em H01 é que o mesmo dado pode vir com outra redação. Por exemplo, “check-out em 13/01” e “saída na manhã de 13 de janeiro” podem indicar a mesma data. São exemplos fictícios. A variedade dos e-mails que Gil recebe e a precisão da extração ainda precisam ser verificadas.
+
+Um agente de IA também poderia escolher os cliques ao ler a tela. Isso facilitaria explorar telas novas, mas tornaria menos previsível qual registro ou campo seria alterado. No PaxPro, **Fornecedor** e **Hotel (Fornecedor de Serviço)** são campos distintos. Um procedimento com o destino de cada valor definido em código permite conferir se o hotel foi preenchido no lugar certo. [Campos observados na hospedagem](../paxpro/vendas/hospedagem.md#campos-e-comportamento-observado)
 
 ## Decisão
 
@@ -16,4 +18,6 @@ Na conversa de 04/12, Guilherme escolheu usar IA na leitura da confirmação. O 
 
 ## Consequências
 
-Podemos testar a extração com texto fictício antes de integrar o navegador. Um resultado correto nesse teste ainda exige confirmação com um exemplo do fornecedor. O uso de um serviço de IA por API introduz custo por chamada e exige definir quais dados da confirmação serão enviados. A responsabilidade de localizar a venda e a decisão de salvar continuam explícitas, inclusive quando o modelo devolve campos incompletos.
+A implementação proposta para a demo usa um **playbook em Markdown** para documentar cada operação confirmada, suas exceções e o resultado esperado. A automação em código segue esses passos e relê os campos após preenchê-los. Assim podemos testar a navegação com dados conhecidos e avaliar a leitura dos e-mails separadamente. Uma mudança na regra da agência exige revisar o playbook, ajustar o código afetado e testar o novo comportamento. [Como confirmar e publicar um playbook](../playbooks/README.md)
+
+Para avaliar a escolha, comparar a extração de hotel, datas e reserva com exemplos conferidos por Gil. Incluir um caso com data de saída ausente e verificar se a ferramenta sinaliza a lacuna e preserva o valor já cadastrado, conforme H03. Registrar as correções necessárias e o custo por confirmação. Se um formato estável puder ser lido por regras locais com a mesma qualidade e menor custo, vale reavaliar o uso de IA para esse formato. O envio de texto à API também exige definir quais dados do e-mail são necessários.
