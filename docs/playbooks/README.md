@@ -31,7 +31,7 @@ Comparar cada passo do desenho com a fonte disponível. A tabela abaixo mostra c
 
 | Passo ou decisão | O que deve acontecer | Evidência e data | O que falta confirmar |
 | --- | --- | --- | --- |
-| Salvar uma nova hospedagem | A busca localiza a venda gravada e ela reabre com os dados conferidos | O formulário e o aviso de fechamento foram observados em 07/12/2026 | Verificar gravação e reabertura em um teste autorizado |
+| Salvar uma nova hospedagem | A busca localiza a venda gravada e ela reabre com os dados conferidos | Em 07/12/2026, a busca pelo localizador encontrou a venda fictícia 127 e a ficha reabriu com os 12 campos conferidos. | Revisar com Guilherme o resultado e a regra para identificar o responsável pela compra. |
 
 Indicar se a evidência vem **do treinamento**, **da tela atual**, **de um teste concluído** ou **do relato de Gil**. A aula pode explicar o caminho. Para registrar que o teste passou, precisamos ter observado o resultado final. Quando a dúvida for sobre o trabalho da agência, como quem lança os valores usados por Denise, levar a pergunta à Gil no momento combinado.
 
@@ -51,7 +51,7 @@ Antes de publicar, percorrer o exemplo usando o texto e o diagrama. Conferir se 
 
 | Rotina | O que já sabemos | O que precisa de confirmação |
 | --- | --- | --- |
-| [Criar uma venda de hospedagem — em revisão](fluxos/criar-venda-hospedagem.md) | Dois ensaios sem gravação em 07/12/2026. Com entrada em 10/01 e saída em 13/01, a tela mostrou três diárias. Ao informar somente a entrada, o PaxPro sugeriu a mesma data para a saída. | Revisar a regra para data ausente. Em conta de testes, salvar, buscar pelo número e reabrir. Confirmar com Gil quando a venda precisa ser criada do zero. |
-| Cancelar uma venda de teste | A aula orienta conferir e tratar os títulos financeiros (00:17–00:45), remover viajantes e cancelar todos os produtos (00:58–01:25). Após salvar, o cartão permanece no histórico, cinza, com o status **Cancelada** (01:26–01:32). [Transcrição da aula](../context/cancelamento-de-vendas.txt) | Desenhar os caminhos com e sem títulos e conferir os controles na interface atual. Na hospedagem em rascunho com um único viajante, a ação de remover estava oculta. Falta confirmar o comportamento na venda gravada. [Observação no formulário](../paxpro/vendas/nova-venda.md#viajante-contato-e-valores) |
+| [Criar uma venda de hospedagem — em revisão](fluxos/criar-venda-hospedagem.md) | Dois rascunhos mostraram como o PaxPro sugere a saída. A venda 127 confirmou a gravação e a reabertura do caso completo. O PaxPro também exibiu o viajante como comprador. | Implementar a validação dos dados e a mensagem de pendência. Confirmar com Gil quando abre uma venda do zero e como identifica o comprador. |
+| Cancelar uma venda de teste | A aula orienta conferir e tratar os títulos financeiros (00:17–00:45), remover viajantes e cancelar todos os produtos (00:58–01:25). Após salvar, o cartão permanece no histórico, cinza, com o status **Cancelada** (01:26–01:32). [Transcrição da aula](../context/cancelamento-de-vendas.txt) | Desenhar os caminhos com e sem títulos e conferir o resultado. O botão **Remover Viajante** apareceu na venda 127 reaberta com um viajante. O teste de criação terminou antes de acionar esse controle. [Observação no rascunho](../paxpro/vendas/nova-venda.md#viajante-contato-e-valores) |
 
 Se a conta da Gil precisa permanecer sem registros fictícios, o teste completo de **criar, salvar, reabrir e cancelar** deve ocorrer em uma conta de testes. Na conta da agência, podemos demonstrar o preenchimento até a revisão e sair do rascunho antes de salvar.
