@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@font-face{font-family:"Hanken Grotesk";src:url("/fonts/hanken.ttf") format("truetype");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url("/fonts/instrument.ttf") format("truetype");font-style:italic;font-display:swap}
+@theme inline {
+  --color-background:#f6f4ed; --color-foreground:#192d32; --color-card:#eef0ed;
+  --color-border:#bcc3c3; --color-muted:#e1e4e3; --color-primary:#23383a;
+  --color-primary-foreground:#fffdf8;
+}
+:root{background:#f6f4ed;color:#192d32;font-family:"Hanken Grotesk",system-ui,sans-serif;font-size:17px}
+*{box-sizing:border-box}
+body{margin:0}
+:focus-visible{outline:3px solid #b45d22;outline-offset:4px}
+.section-inner,.demo-layout,footer>div{max-width:1320px;margin:auto}
+.demo-layout{padding:clamp(70px,10vw,155px) clamp(24px,6vw,88px);display:grid;grid-template-columns:0.92fr 1fr;gap:clamp(38px,7vw,106px);align-items:start}
+.demo-copy{padding-top:10px}
+.demo-label{display:flex;align-items:center;gap:10px;font-size:.77rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#59645f}
+.demo-copy h2,.gallery-section h2{font-size:clamp(2.5rem,5vw,5rem);line-height:1.01;letter-spacing:-.06em;font-weight:500;text-wrap:balance}
+.demo-copy h2{margin:26px 0 20px}
+.demo-copy em,.gallery-section em{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.035em}
+.lede,.gallery-intro{color:#51615f;line-height:1.55;max-width:40ch}
+.cta,.chat-action{display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:48px;border-radius:999px;font-weight:600;cursor:pointer}
+.cta{background:#213e3d;color:#fffdf5;margin-top:28px;padding:12px 21px;text-decoration:none}
+.cta:hover{background:#2f5351}
+.conversation{background:#fffefa;border-radius:22px;border:1px solid #d9ddd4;box-shadow:0 16px 56px #1c38320d;overflow:hidden}
+.chat-head{display:flex;align-items:center;gap:10px;padding:17px 24px;border-bottom:1px solid #e3e4da}
+.monogram{background:#294b48;color:#fff9e8;font:italic 1.5rem/34px "Instrument Serif",Georgia,serif;border-radius:50%;width:34px;text-align:center}
+.thread{padding:0 22px}
+.bubble,.receipt{padding:13px 15px;margin:16px 0;max-width:91%;font-size:.96rem;line-height:1.45;border-radius:14px;background:#f2f3ec}
+.bubble.team{margin-left:auto;background:#e5eeeb}
+.bubble small{display:block;font-size:.73rem;font-weight:700;margin-bottom:4px;color:#435954}
+.receipt{border:1px solid #afc7b5;background:#eff6ed}.bubble dl{padding-bottom:10px}.bubble dl div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #d6ded5;padding:4px 0}.bubble dt{color:#52635a}.bubble dd{text-align:right}
+.chat-action{border:1px solid #c6d2cd;padding:10px 16px;margin:0 22px 22px;color:#21413e;background:white;font-size:.9rem}
+.gallery-section{padding:clamp(48px,7vw,110px) clamp(24px,6vw,88px);background:#e7ebe8}
+.gallery-intro{margin:12px 0 30px}
+.cora-windows{max-height:560px}
+footer{padding:26px clamp(24px,6vw,88px);background:#1e3436;color:#f4f0e4}
+footer>div{display:flex;align-items:center;justify-content:space-between;gap:18px}
+footer a{font-size:.84rem;text-underline-offset:4px;text-decoration:underline}
+footer span{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:1.65rem}
+@media(max-width:760px){.demo-layout{grid-template-columns:1fr;gap:32px}.cora-windows{min-height:265px}.cora-windows [data-place]{white-space:normal}.thread{padding:0 14px}}
