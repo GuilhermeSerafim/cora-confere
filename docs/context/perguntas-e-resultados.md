@@ -18,8 +18,8 @@ Os **10 minutos por venda, 10 segundos com a ferramenta e cinco horas economizad
 
 ## Três perguntas para a demonstração
 
-1. **“Gil, pega a última hospedagem que você vendeu. Quando chegou a confirmação, o que já estava no PaxPro? Quem fez o restante até a Denise poder usar essa venda?”** Se outra pessoa lançou os dados, perguntar como esse trabalho é pago e se a despesa mudaria com a automação.
-2. **“Imagina que hotel, entrada, saída e reserva já vieram preenchidos e conferidos. O que você ou a Denise deixariam de fazer? O que ainda teriam que passar para a planilha?”** Usar a última hospedagem para identificar o trabalho que realmente desaparece.
+1. **“Gil, pensa na última hospedagem que você vendeu. Quando chegou a confirmação do hotel, o que você fez com aquele e-mail?”** Acompanhar o exemplo. Alguém registrou essa hospedagem no PaxPro? Quem? Como os dados chegaram à planilha que a Gil manda para a Denise? Se Gil mencionar que paga alguém pelo lançamento, perguntar como é feita a cobrança e se o valor mudaria com a automação.
+2. **“Se hotel, entrada, saída e número da reserva já estivessem preenchidos e conferidos no PaxPro, qual passo você pularia nesse exemplo? O que ainda precisaria fazer para mandar a planilha à Denise?”** Identificar se o lançamento no PaxPro evita alguma digitação para o fechamento mensal.
 3. **“No próximo fechamento, o que você gostaria de conseguir fazer que hoje fica atrasado ou dá trabalho? Como você perceberia que valeu a pena?”** Registrar a resposta nas palavras dela. A partir daí, combinar o que medir e qual resultado seria suficiente para contratar.
 
 ## Como medir o resultado escolhido com Gil
@@ -27,7 +27,7 @@ Os **10 minutos por venda, 10 segundos com a ferramenta e cinco horas economizad
 | Se o que importa for… | Antes do piloto | Na comparação com o piloto |
 | --- | --- | --- |
 | Liberar tempo | Num mês identificado, contar as confirmações de hospedagem que cabem no escopo. Cronometrar casos representativos desde a abertura da confirmação até o registro conferido. Anotar quem faz cada etapa e incluir um caso que exija correção. | Repetir com casos comparáveis até o mesmo ponto. Incluir o tempo de colar o texto, localizar a venda, revisar, corrigir e concluir manualmente os casos que a ferramenta devolve. |
-| Chegar ao fechamento com as vendas em dia | Para o último fechamento, contar quantas hospedagens deveriam estar prontas e quantas a Denise conseguiu usar sem pedir complementos. Usar uma lista de confirmações como referência para incluir as que ficaram fora do sistema. | No fechamento seguinte, comparar a proporção pronta até a reunião. Registrar que informação ainda faltou e se alguém precisou digitar os mesmos dados na planilha. |
+| Chegar ao fechamento com as vendas em dia | Para o último fechamento, comparar as confirmações de hospedagem do mês com a planilha enviada à Denise. Contar quantas hospedagens apareceram com os dados necessários até a reunião. Combinar com Gil quais dados tornam uma linha completa. | No fechamento seguinte, comparar a proporção de hospedagens com a linha completa até a reunião. Registrar que informação ainda faltou e se alguém precisou digitar os mesmos dados na planilha. |
 | Reduzir um desembolso | Se houver pagamento por lançamento, registrar como é cobrado e quanto foi pago pelos casos elegíveis no período. | Conferir quanto deixou efetivamente de ser pago e quais custos o piloto acrescentou. Se o pagamento continuar igual, o ganho a avaliar é o uso do tempo liberado. |
 
 Para estimar **horas liberadas por mês**, multiplicar os casos elegíveis por mês pela diferença média de minutos de trabalho humano por caso e dividir por 60. Se hoje algumas vendas ficam sem lançamento, registrar essas vendas à parte como **trabalho que passou a ser concluído**. Assim conseguimos mostrar tanto o tempo recuperado quanto a melhora na cobertura.
