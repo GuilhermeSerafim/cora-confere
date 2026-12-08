@@ -27,6 +27,11 @@ def _conferir_item(e: EstadoItem, alvo: str, digest: str, fase: str | None) -> R
     return e.recibo.model_copy(update={"digest": digest})
 
 
+class _FinanceiroBloqueado(PaxProErro):
+    def __init__(self, lado):
+        super().__init__(f"O financeiro do {lado} indicou título ou valor financeiro registrado.")
+
+
 class Cancelamento:
     def __init__(self, paxpro: PaxPro, registro: Registro):
         self.pax = paxpro
@@ -134,20 +139,31 @@ class Cancelamento:
                 return self._pendente(p.referencia)
         except (PaxProErro, BrowserError, AssertionError):
             return self._pendente(p.referencia)
-        return self._executar(p.chave, p.referencia, p.titulo_hash, p.alvo_hash, p.digest, p.fase)
+        return self._executar(p.chave, p.referencia, p.titulo_hash, p.alvo_hash, p.digest, p.fase, p)
 
-    def _executar(self, chave, numero, titulo, alvo, digest, fase):
+    def _executar(self, chave, numero, titulo, alvo, digest, fase, anterior=None):
         concluida = False
+        retirada = False
         motivo = ""
         try:
+            if anterior:
+                for lado in ("cliente", "fornecedor"):
+                    if getattr(anterior, "financeiro_" + lado) == "bloqueado":
+                        raise _FinanceiroBloqueado(lado)
             cartao = self._verificar_e_cancelar(chave, numero, titulo, alvo, digest, fase)
             concluida = cartao.status == "CANCELADA"
+        except _FinanceiroBloqueado as erro:
+            motivo = str(erro)
+            retirada = self.registro.retirar_cancelamento_bloqueado(chave)
         except PaxProErro as erro:
             motivo = str(erro)
         except (BrowserError, AssertionError, ValueError):
             motivo = "Não consegui conferir a etapa atual da venda."
         finally:
-            self.registro.anotar(chave, "concluida" if concluida else "incerta", numero, operacao="cancelar")
+            if not retirada:
+                self.registro.anotar(chave, "concluida" if concluida else "incerta", numero, operacao="cancelar")
+        if retirada:
+            return self._mostrar(f"Venda {numero}: pedido de cancelamento encerrado antes de gravar. {motivo}")
         if concluida:
             return self._mostrar(f"Venda {numero} conferida no histórico: CANCELADA.")
         return self._pendente(numero, motivo)
@@ -159,9 +175,13 @@ class Cancelamento:
         _conferir_item(self.pax.abrir_item_cancelamento(c), alvo, digest, fase)
         fin = self.pax.financeiros(numero, antes_de_confirmar=lambda: self.registro.marcar_navegacao(chave))
         self.registro.observar_cancelamento(chave, cliente=fin.cliente.situacao, fornecedor=fin.fornecedor.situacao)
-        for nome, lado in (("cliente", fin.cliente), ("fornecedor", fin.fornecedor)):
+        lados = (("cliente", fin.cliente), ("fornecedor", fin.fornecedor))
+        for nome, lado in lados:
+            if lado.situacao == "bloqueado":
+                raise _FinanceiroBloqueado(nome)
+        for nome, lado in lados:
             if not lado.vazio:
-                raise PaxProErro(f"Financeiro do {nome} com títulos, valores ou leitura inconclusiva.")
+                raise PaxProErro(f"Leitura inconclusiva do financeiro do {nome}.")
         c = self._cartao(numero, titulo)
         if c.status == "CANCELADA":
             return c

@@ -198,7 +198,7 @@ class Registro:
                 anterior = self._concluida(db, chave, operacao)
                 if apos != (anterior['id'] if anterior else None) or (anterior and operacao == 'cancelar'):
                     return False
-                if operacao == 'criar' and db.execute(
+                if db.execute(
                     'SELECT 1 FROM revisoes_retiradas WHERE chave = ? AND revisao = ?', (chave, revisao),
                 ).fetchone():
                     return False
@@ -241,6 +241,22 @@ class Registro:
         with self._sessao() as db:
             linhas = db.execute("SELECT * FROM intencoes WHERE etapa <> 'concluida' ORDER BY id").fetchall()
         return [Pendencia(**linha) for linha in linhas]
+
+    def retirar_cancelamento_bloqueado(self, chave: str) -> bool:
+        """Consome a aprovação só quando o diário comprova bloqueio antes de qualquer escrita."""
+        par = chave, 'cancelar'
+        identificador, trava = self._posses[par]
+        with self._sessao(escrita=True) as db:
+            retirada = db.execute('''DELETE FROM intencoes WHERE id=? AND chave=? AND operacao='cancelar'
+                AND etapa <> 'concluida' AND navegacoes=0 AND fase IS NULL AND retorno_final IS NULL
+                AND 'bloqueado' IN (financeiro_cliente, financeiro_fornecedor) RETURNING revisao''',
+                (identificador, chave)).fetchone()
+            if retirada is None:
+                return False
+            db.execute('INSERT INTO revisoes_retiradas (chave, revisao) VALUES (?, ?)', (chave, retirada['revisao']))
+        del self._posses[par]
+        trava.close()
+        return True
 
     def reivindicar(self, pendencia: Pendencia) -> bool:
         """Reserva a retomada para um único processo. Releia a ficha antes de agir."""

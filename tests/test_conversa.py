@@ -94,8 +94,13 @@ def test_conversa_cria_corrige_e_cancela_o_mesmo_numero(ambiente):
     primeiro = chat.enviar(EMAIL, inicial.revisao)
     assert texto_do_turno(primeiro).endswith(primeiro.mensagem + "\n" + primeiro.pergunta)
     assert "Ana Teste como responsável" in primeiro.pergunta
+    antes = pax.rascunho.dados.model_dump(exclude={"comprador"})
+    resumo_antes = primeiro.mensagem.splitlines()
     corrigido = chat.enviar("Quem comprou foi Paulo Teste.", primeiro.revisao)
     assert "Paulo Teste" in corrigido.mensagem and "Posso lançar assim?" == corrigido.pergunta
+    assert pax.rascunho.dados.model_dump(exclude={"comprador"}) == antes
+    assert [l for l in resumo_antes if not l.startswith("Responsável pela compra:")] == [
+        l for l in corrigido.mensagem.splitlines() if not l.startswith("Responsável pela compra:")]
     chat.enviar("pode", primeiro.revisao)
     assert pax.gravacoes == 0
     chat.enviar(EMAIL + "\npode", corrigido.revisao)
@@ -113,6 +118,37 @@ def test_conversa_cria_corrige_e_cancela_o_mesmo_numero(ambiente):
     numero_cancelado = pax.numero_cancelado
     assert recibo_criado.numero == numero_cancelado
     assert "já consta como CANCELADA" in chat.enviar("cancele essa venda", cancelada.revisao).mensagem
+
+
+def test_cancelamento_com_parcela_libera_proxima_criacao(ambiente, monkeypatch):
+    from test_criacao import confirmacao, ficha
+    chat, pax, reg, _ = ambiente
+    primeiro = chat.enviar(EMAIL, chat.iniciar().revisao)
+    a = chat.enviar("sim", primeiro.revisao)
+    pedido = chat.enviar("cancele essa venda", a.revisao)
+    vazio = Financeiro(True, 0, 0, 0)
+    monkeypatch.setattr(pax, "financeiros", lambda *a, **kw: Financeiros(replace(vazio, linhas=1), vazio))
+    fim = chat.enviar("sim", pedido.revisao)
+    assert not fim.pergunta and "título" in fim.mensagem and "retomar" not in fim.mensagem
+    assert not reg.pendentes()
+    def salvar_segunda():
+        pax.vendas["322"] = ficha("322", pax.rascunho.dados)
+        pax.rascunho = None
+        pax.gravacoes += 1
+        return "322"
+    monkeypatch.setattr(pax, "salvar", salvar_segunda)
+    monkeypatch.setattr(chat.interpretador, "extrair", lambda texto: confirmacao(ref="B"))
+    revisao = chat.enviar("Confirmação B", fim.revisao)
+    assert chat.enviar("sim", revisao.revisao).recibo.numero == "322"
+    assert pax.gravacoes == 2 and not pax.desabilitado and pax.numero_cancelado is None
+
+
+def test_conversa_recusa_financeiro_adicional_antes_de_propor_gravacao(ambiente):
+    chat, pax, reg, _ = ambiente
+    fim = chat.enviar(EMAIL + "\nTaxa adicional de R$ 30,00.", chat.iniciar().revisao)
+    assert "tarifa" in fim.mensagem and "taxas" in fim.mensagem and not fim.pergunta
+    assert not pax.buscas and pax.rascunho is None and not reg.pendentes()
+    assert pax.gravacoes == 0
 
 
 def test_retomada_apos_perda_de_sessao_invalida_aprovacao(ambiente):

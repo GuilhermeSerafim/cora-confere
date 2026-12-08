@@ -101,14 +101,63 @@ def test_cancelamento_pausa_antes_da_remocao(ambiente, divergencia):
 
 
 @pytest.mark.parametrize("lado", ["cliente", "fornecedor"])
-@pytest.mark.parametrize("mudanca", [dict(linhas=1),dict(carregado=False),dict(titulos=1),dict(pago=1)])
+@pytest.mark.parametrize("mudanca", [dict(linhas=1), dict(carregado=False), dict(titulos=1),
+                                    dict(pago=1), dict(titulos=None), dict(pago=None)])
 def test_bloqueia_financeiro(ambiente, lado, mudanca):
-    fluxo, pax, _ = ambiente
+    fluxo, pax, reg = ambiente
     pax.fin = replace(pax.fin, **{lado: replace(getattr(pax.fin, lado), **mudanca)})
-    assert lado in aprovar(fluxo, fluxo.iniciar(pax.r)).mensagem.casefold()
+    fim = aprovar(fluxo, fluxo.iniciar(pax.r))
+    assert lado in fim.mensagem.casefold()
     assert pax.acoes == []
-    p, = ambiente[2].pendentes()
-    assert getattr(p, "financeiro_" + lado) in ("bloqueado", "inconclusivo")
+    if 1 in mudanca.values():
+        assert "encerrado" in fim.mensagem and "título" in fim.mensagem
+        assert not Registro(reg.caminho).pendentes()
+    else:
+        p, = reg.pendentes()
+        assert getattr(p, "financeiro_" + lado) == "inconclusivo"
+
+
+@pytest.mark.parametrize("acao", ["aviso", "queda"])
+def test_parcela_apos_possivel_escrita_preserva_pendencia(ambiente, acao):
+    fluxo, pax, reg = ambiente
+    pax.falha = acao
+    if acao == "queda":
+        aprovar(fluxo, fluxo.iniciar(pax.r))
+    pax.fin = replace(pax.fin, cliente=Financeiro(True, 1, 0, 0))
+    if acao == "aviso":
+        aprovar(fluxo, fluxo.iniciar(pax.r))
+    reg.fechar()
+    novo = Registro(reg.caminho)
+    pax.falha = None
+    try:
+        resultado = Cancelamento(pax, novo).retomar(novo.pendentes()[0])
+        assert "pendente" in resultado.mensagem and "cliente" in resultado.mensagem
+        p, = novo.pendentes()
+        assert p.navegacoes == 1 if acao == "aviso" else p.fase == "remover_viajante"
+        assert pax.acoes == ([] if acao == "aviso" else ["remover_viajante"])
+    finally:
+        novo.fechar()
+
+
+def test_reinicio_apos_observar_parcela_nao_repete_aprovacao(ambiente, monkeypatch):
+    fluxo, pax, reg = ambiente
+    pax.fin = replace(pax.fin, cliente=Financeiro(True, 1, 0, 0))
+    observar = reg.observar_cancelamento
+    def observar_e_quebrar(*args, **kwargs):
+        observar(*args, **kwargs)
+        raise RuntimeError("interrompido depois de observar")
+    monkeypatch.setattr(reg, "observar_cancelamento", observar_e_quebrar)
+    with pytest.raises(RuntimeError):
+        aprovar(fluxo, fluxo.iniciar(pax.r))
+    reg.fechar()
+    novo = Registro(reg.caminho)
+    pax.fin = replace(pax.fin, cliente=Financeiro(True, 0, 0, 0))
+    try:
+        fim = Cancelamento(pax, novo).retomar(novo.pendentes()[0])
+        assert "encerrado" in fim.mensagem and not novo.pendentes()
+        assert pax.acoes == []
+    finally:
+        novo.fechar()
 
 
 def test_recusa_revisao_e_referencia_inequivoca(ambiente):

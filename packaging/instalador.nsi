@@ -5,10 +5,10 @@ Name "PaxPro Demo"
 OutFile "..\dist\PaxProDemo-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\PaxProDemo"
 SetCompressor zlib
-VIProductVersion 0.1.1.0
+VIProductVersion 0.1.2.0
 VIAddVersionKey ProductName "PaxPro Demo"
 VIAddVersionKey FileDescription "Instalador da demonstração de hospedagem"
-VIAddVersionKey FileVersion "0.1.1"
+VIAddVersionKey FileVersion "0.1.2"
 VIAddVersionKey LegalCopyright "Projeto Gil"
 
 Page instfiles

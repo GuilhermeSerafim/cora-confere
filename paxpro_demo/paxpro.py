@@ -74,7 +74,7 @@ class Financeiro:
     def situacao(self):
         if self.vazio:
             return "vazio"
-        if not self.carregado or self.linhas is None:
+        if not self.carregado or None in (self.linhas, self.titulos, self.pago):
             return "inconclusivo"
         return "bloqueado"
 
@@ -769,14 +769,14 @@ class PaxPro:
                             dados["commissionInstallmentPayment"], dados["franchisePackageProviderInstallmentPayment"],
                             dados["royaltiesInstallmentPayment"]]
                 total = item["totalProvider"]
-            if any(c != [] for c in colecoes):
-                raise PaxProErro("A consulta da página financeira contém parcelas ou dados inesperados.")
+            if any(not isinstance(c, list) or any(not isinstance(p, dict) or not p for p in c) for c in colecoes):
+                raise PaxProErro("As listas de parcelas recebidas estão ilegíveis.")
             if type(total) not in (int, float):
                 raise ValueError
             centavos = Decimal(str(total)) * 100
             if not centavos.is_finite() or centavos < 0 or centavos != int(centavos):
                 raise ValueError
-            return int(centavos)
+            return int(centavos), sum(len(c) for c in colecoes)
         except (ValueError, TypeError, KeyError):
             raise PaxProErro("Os dados financeiros recebidos pela página estão incompletos.") from None
 
@@ -787,7 +787,7 @@ class PaxPro:
         for lado, caminho in (("cliente", "/sale/finalize"), ("fornecedor", "/sale/provider")):
             try:
                 painel, resposta = self._abrir_financeiro(caminho, numero, antes_de_confirmar)
-                total = self._total_da_consulta(resposta, lado, alvo)
+                total, parcelas = self._total_da_consulta(resposta, lado, alvo)
                 seletor = (".payment-panel .sale-liquid-total" if lado == "cliente"
                            else ".provider-panel .payment-summary .payment-total-price")
                 self.pagina.wait_for_function(r"""([seletor,url,total])=>{
@@ -798,9 +798,12 @@ class PaxPro:
                     return requisicoes.length===1 && requisicoes[0].responseEnd>0 &&
                         hora>requisicoes[0].responseEnd && centavos===total;
                 }""", arg=[seletor, resposta.url, str(total)], timeout=self.timeout)
-                financeiro = self._ler_financeiro(painel, lado, alvo, total)
+                financeiro = self._ler_financeiro(painel, lado, alvo, total, parcelas)
                 self._rota_financeira(caminho, numero)
                 lados.append(financeiro)
+                if lado == "cliente" and financeiro.situacao == "bloqueado":
+                    lados.append(Financeiro(False, None, None, None))
+                    break
             except (BrowserError, AssertionError, PaxProErro):
                 lados.append(Financeiro(False, None, None, None))
                 # Uma tela ou alvo desconhecido impede confirmar outro aviso de navegação.
@@ -809,7 +812,7 @@ class PaxPro:
                     break
         return Financeiros(*lados)
 
-    def _ler_financeiro(self, painel, lado, alvo, total_esperado):
+    def _ler_financeiro(self, painel, lado, alvo, total_esperado, parcelas):
         cliente = lado == "cliente"
         cabecalho = "Pagamento Cliente Agência" if cliente else "Títulos do fornecedor"
         if _normal(painel.locator(":scope > header:visible").inner_text()) != _normal(cabecalho):
@@ -864,6 +867,8 @@ class PaxPro:
                     !espaco.childElementCount && !espaco.textContent.trim() && filhos(adicionar,'button.new-title');
             }""")
             linhas = 0 if vazio else None
+        if parcelas:
+            linhas = max(linhas or 0, parcelas)
         return Financeiro(total_esperado == liquido == restante + titulos, linhas, titulos, pago)
 
     def _alvo_atual(self, r: Recibo, desabilitado: bool, reabrir: bool):

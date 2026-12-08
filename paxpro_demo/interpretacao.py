@@ -35,6 +35,10 @@ mês ou ano forem compartilhados.
 Em tarifa_brl use o valor total para o período, em BRL, reproduzindo literalmente
 o montante e a moeda quando constar. Cite ambos em fonte. Não converta moeda nem
 calcule totais a partir de diárias. Zero precisa estar expresso no texto.
+Em componentes_financeiros cite cada cobrança, abatimento, percentual ou outro
+componente além da tarifa da estadia, inclusive valores inclusos, indefinidos ou
+cobrados à parte. Use a cláusula literal completa em fonte. Omita componentes
+expressamente zerados ou declarados inexistentes.
 """
 
 _INSTRUCOES_RESPOSTA = """\
@@ -139,6 +143,7 @@ class _HospedagemExtraida(_EsquemaIA):
 
 class _ConfirmacaoExtraida(_EsquemaIA):
     outros_produtos: list[_CampoExtraido] = Field(default_factory=list)
+    componentes_financeiros: list[_CampoExtraido] = Field(default_factory=list)
     itens: list[_HospedagemExtraida]
     comprador: _PessoaExtraida | None
 
@@ -260,6 +265,41 @@ def _hospedagem(extraida: _HospedagemExtraida, texto: str) -> Hospedagem:
     )
 
 
+_COMPONENTE = (
+    r"(?:taxas?|descontos?|adicion(?:al|ais)|acr[ée]scimos?|encargos?|impostos?|"
+    r"comiss(?:ão|ões)|suplementos?|sobretaxas?|abatimentos?|tarifas? de servi[çc]o|"
+    r"cobran[çc]as?|multas?|juros|IOF|ISS|IVA|resort fees?|service fees?)"
+)
+_NOME_COMPONENTE = rf"\b{_COMPONENTE}\b(?: (?:adicional|adicionais|municipal|de servi[çc]o))?"
+_LISTA_COMPONENTES = rf"{_NOME_COMPONENTE}(?:(?:\s+e\s+|,\s*)(?:sem\s+)?{_NOME_COMPONENTE})*"
+_ZERO = r"(?:(?:R\$|BRL)\s*)?0+(?:[,.]0{1,2})?(?:\s*(?:%|reais|BRL))?"
+_DECLARACAO_ZERO = re.compile(
+    rf"(?:\bsem\s+{_LISTA_COMPONENTES}|{_LISTA_COMPONENTES}\s*[:=]?\s*(?:{_ZERO}|zero|isent[oa]s?))"
+    r"(?=[ \t]*(?:$|[;|\n]|\.(?!\d)|,\s*(?!\d)))", re.I,
+)
+_MONTANTE = re.compile(r"(?:R\$|\bBRL)\s*(\d+(?:\.\d{3})*(?:,\d{1,2})?)\b", re.I)
+_LIMITE_FINANCEIRO = ("Esta demonstração aceita somente a tarifa total da estadia, sem taxas, descontos "
+                      "ou outros componentes financeiros adicionais ou indefinidos.")
+
+
+def _conferir_componentes(texto: str, extraida: _ConfirmacaoExtraida, itens: list[Hospedagem]) -> None:
+    for componente in extraida.componentes_financeiros:
+        _validar_fonte(componente.fonte, texto)
+        _validar_fonte(componente.valor, componente.fonte)
+        if _DECLARACAO_ZERO.sub("", componente.fonte).strip(" .;"):
+            raise ErroInterpretacao(_LIMITE_FINANCEIRO)
+    restante = _DECLARACAO_ZERO.sub("", texto)
+    if re.search(rf"\b{_COMPONENTE}\b", restante, re.I):
+        raise ErroInterpretacao(_LIMITE_FINANCEIRO)
+    # Um segundo montante sem papel identificado também não pode desaparecer do resumo.
+    if len(itens) == 1 and itens[0].tarifa_centavos is not None:
+        for montante in _MONTANTE.finditer(restante):
+            reais, _, fracao = montante[1].replace(".", "").partition(",")
+            centavos = int(reais) * 100 + int(fracao.ljust(2, "0"))
+            if centavos != itens[0].tarifa_centavos:
+                raise ErroInterpretacao(_LIMITE_FINANCEIRO)
+
+
 def _alteracao(extraida: _AlteracaoExtraida, texto: str) -> Alteracao:
     campo = "tarifa_centavos" if extraida.campo == "tarifa_brl" else extraida.campo
     valor = extraida.valor
@@ -309,9 +349,11 @@ class Interpretador:
             for produto in extraida.outros_produtos:
                 _validar_fonte(produto.fonte, texto)
                 _validar_fonte(produto.valor, produto.fonte)
+            itens = [_hospedagem(item, texto) for item in extraida.itens]
+            _conferir_componentes(texto, extraida, itens)
             return Confirmacao(
                 outros_produtos=[produto.fonte for produto in extraida.outros_produtos],
-                itens=[_hospedagem(item, texto) for item in extraida.itens],
+                itens=itens,
                 comprador=_pessoa(extraida.comprador, texto) if extraida.comprador else None,
             )
         except ValueError:

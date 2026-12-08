@@ -357,6 +357,25 @@ def test_r1_resposta_com_parcela_antes_da_renderizacao(pagina_teste, lado):
 
 
 @pytest.mark.parametrize("lado", ["cliente", "fornecedor"])
+def test_parcela_na_consulta_e_painel_renderizado_encerra_cancelamento(pagina_teste, tmp_path, lado):
+    from paxpro_demo.cancelamento import Cancelamento
+    from paxpro_demo.modelos import Resposta
+    from paxpro_demo.registro import Registro
+
+    pax = preparar_pagina(pagina_teste, "linha-" + lado)
+    dados = dados_financeiros()
+    parcelas = dados["installmentPayment"] if lado == "cliente" else dados["itens"][0]["providerInstallments"]
+    parcelas.append({"price": 0})
+    pagina_teste.route("**/api/sale/999", lambda r: r.fulfill(json=dados))
+    reg = Registro(tmp_path / "operacoes.db")
+    fluxo = Cancelamento(pax, reg)
+    recibo = pax.abrir_item_cancelamento(pax.cartao("999")).recibo
+    fim = fluxo.responder(Resposta(tipo="aprovacao"), fluxo.iniciar(recibo).revisao)
+    assert lado in fim.mensagem and "encerrado" in fim.mensagem
+    assert not reg.pendentes() and pagina_teste.evaluate("window.gravacoes") == 0
+
+
+@pytest.mark.parametrize("lado", ["cliente", "fornecedor"])
 def test_r1_resposta_vazia_sem_aplicacao_no_painel_zerado(pagina_teste, lado):
     pax = preparar_pagina(pagina_teste, "sem-render-" + lado)
     dados = dados_financeiros()

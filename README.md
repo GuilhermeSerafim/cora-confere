@@ -33,7 +33,7 @@ Cole o texto no campo e pressione **Enter**. Leia o resumo até a pergunta **Pos
 
 Para demonstrar o cancelamento, escreva **Cancele essa venda** na mesma conversa. Confira o número, o título e os dados da hospedagem e responda **Sim**. O aplicativo verifica os financeiros de cliente e fornecedor e consulta a venda no histórico após o cancelamento.
 
-Se fechar o aplicativo entre as duas etapas, reabra pelo atalho e cole a mesma confirmação, com o mesmo localizador. Nas criações feitas a partir da versão 0.1.1, o assistente confere a confirmação, a ficha e a identidade original do viajante registrada neste PC para recuperar o recibo. Vendas de versões anteriores aparecem como hospedagem já cadastrada. Confira o número exibido antes de pedir o cancelamento.
+Se fechar o aplicativo entre as duas etapas, reabra pelo atalho e reapresente os dados finais aprovados, com o mesmo localizador. Se você corrigiu o comprador durante a conversa, inclua o comprador corrigido no texto. Nas criações feitas a partir da versão 0.1.1, o assistente confere esses dados, a ficha e a identidade original do viajante registrada neste PC para recuperar o recibo. Quando a busca encontra várias vendas candidatas, a recuperação automática fica indisponível. Vendas de versões anteriores aparecem como hospedagem já cadastrada. Confira o número exibido antes de pedir o cancelamento.
 
 ## Gerar o instalador
 
