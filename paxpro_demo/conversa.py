@@ -53,6 +53,9 @@ class Conversa:
         return all(s not in texto for s in self._segredos)
 
     def _publicar(self, turno):
+        if turno.pergunta and not (self.pode_exibir(turno.mensagem) and self.pode_exibir(turno.pergunta)):
+            return self.interromper("A revisão contém dados de acesso e foi interrompida. "
+                                    "Confira os dados de origem antes de refazer a conferência.")
         if turno.recibo:
             self.ultimo_recibo = turno.recibo
             turno = turno.model_copy(update={"mensagem": turno.mensagem + '\nPara cancelar, escreva “cancele essa venda”.'})

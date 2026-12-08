@@ -175,11 +175,11 @@ def test_config_e_credenciais_ficam_fora_da_conversa_modelo_e_registro(monkeypat
         assert s.encode() not in reg.caminho.read_bytes()
 
 
-def test_candidatas_exibidas_na_pergunta_sem_segredos_do_cadastro(ambiente):
+def test_candidatas_exibidas_na_pergunta(ambiente):
     from test_criacao import confirmacao, ficha
     chat, pax, _, chamadas = ambiente
     doc = confirmacao(ref="R-123", saida=15)
-    doc.itens[0].hotel = "Outra hospedagem " + SEGREDOS[0]
+    doc.itens[0].hotel = "Outra hospedagem"
     pax.vendas["97"] = ficha("97", doc)
     t = chat.enviar(EMAIL, chat.iniciar().revisao)
     assert "venda 97" in t.mensagem and SEGREDOS[0] not in t.mensagem
@@ -187,6 +187,59 @@ def test_candidatas_exibidas_na_pergunta_sem_segredos_do_cadastro(ambiente):
     entrada = json.loads(chamadas[-1]["input"][-1]["content"])
     assert all(s in entrada["pergunta"] for s in ("venda 97", "Hotel Jardim", "Outra hospedagem"))
     assert SEGREDOS[0] not in str(chamadas)
+
+
+def test_resumo_protegido_exige_nova_conferencia_e_recusa_aprovacao(ambiente, monkeypatch):
+    chat, pax, reg, chamadas = ambiente
+    preparar = pax.preparar
+    def preparar_com_login(dados):
+        pax.rascunho = replace(preparar(dados), consultor=SEGREDOS[0])
+        return pax.rascunho
+
+    monkeypatch.setattr(pax, "preparar", preparar_com_login)
+    bloqueio = chat.enviar(EMAIL, chat.iniciar().revisao)
+    chamadas_antes = len(chamadas)
+    chat.enviar("pode", bloqueio.revisao)
+    assert pax.gravacoes == 0 and not reg.pendentes()
+    assert not bloqueio.pergunta and "retomar" in bloqueio.mensagem.lower()
+    assert len(chamadas) == chamadas_antes
+    assert SEGREDOS[0] not in texto_do_turno(bloqueio) + str(chamadas)
+
+    monkeypatch.setattr(pax, "preparar", preparar)
+    pronto = chat.enviar("retomar", bloqueio.revisao)
+    nova = chat.enviar(EMAIL, pronto.revisao)
+    assert nova.pergunta and nova.revisao != bloqueio.revisao
+    chat.enviar("pode", bloqueio.revisao)
+    assert pax.gravacoes == 0
+    assert chat.enviar("pode", nova.revisao).recibo.numero == "321"
+
+
+def test_contexto_de_candidata_protegida_nao_chega_ao_modelo(ambiente):
+    from test_criacao import confirmacao, ficha
+    chat, pax, _, chamadas = ambiente
+    doc = confirmacao(ref="R-123", saida=15)
+    doc.itens[0].hotel = "Outra hospedagem " + SEGREDOS[0]
+    pax.vendas["97"] = ficha("97", doc)
+    bloqueio = chat.enviar(EMAIL, chat.iniciar().revisao)
+    chat.enviar("nenhuma dessas", bloqueio.revisao)
+    assert len(chamadas) == 1 and not bloqueio.pergunta
+    assert SEGREDOS[0] not in texto_do_turno(bloqueio) + str(chamadas)
+    assert pax.rascunho is None
+
+
+def test_cancelamento_com_dado_protegido_conserva_recibo_sem_cancelar(ambiente):
+    from test_criacao import confirmacao, ficha
+    chat, pax, reg, chamadas = ambiente
+    doc = confirmacao()
+    doc.itens[0].hotel = "Hotel " + SEGREDOS[1]
+    pax.vendas["321"] = ficha("321", doc)
+    recibo = pax.estado_item("321").recibo
+    chat.ultimo_recibo = recibo
+    t = chat.enviar("cancele essa venda", chat.iniciar().revisao)
+    chat.enviar("sim", t.revisao)
+    assert pax.numero_cancelado is None and not reg.pendentes()
+    assert SEGREDOS[1] not in texto_do_turno(t) and not chamadas
+    assert not t.pergunta and chat.ultimo_recibo == recibo
 
 
 def test_trabalhador_permite_reconectar_apos_falha_do_servico(ambiente):
@@ -281,3 +334,93 @@ def test_falha_ao_conferir_pendencias_reabre_a_sessao_pela_conversa(ambiente):
         fim.set()
         entradas.put(("", None))
         operario.join(5)
+
+
+def test_enter_sobre_revisao_anterior_reexibe_atual_e_preserva_resposta(monkeypatch):
+    import os
+    import time
+    import tkinter as tk
+    from paxpro_demo import janela
+    from paxpro_demo.modelos import Turno
+
+    enviados = []
+    class Sessao:
+        def iniciar(self):
+            return Turno(mensagem="Compradora Ana", pergunta="Posso registrar com Ana?", revisao="ana")
+
+        def enviar(self, texto, revisao):
+            enviados.append((texto, revisao))
+            if texto == "O comprador é Paulo":
+                return Turno(mensagem="Comprador Paulo\n" + "Detalhes da hospedagem\n" * 24,
+                             pergunta="Posso registrar com Paulo?", revisao="paulo")
+            if texto == "O comprador é Bruno":
+                return Turno(mensagem="Comprador Bruno", pergunta="Detalhe da opção em análise. " * 60
+                             + "Posso registrar com Bruno?", revisao="bruno")
+            return Turno(mensagem="Fim do teste", revisao="fim")
+
+        def observar_janela(self):
+            return None
+
+        def pode_exibir(self, texto):
+            return True
+
+        def fechar(self):
+            pass
+
+    try:
+        raiz = tk.Tk()
+    except tk.TclError as erro:
+        if os.name != "nt" and "display" in str(erro).lower():
+            pytest.skip("Teste de janela requer um desktop.")
+        raise
+    monkeypatch.setattr(janela.tk, "Tk", lambda: raiz)
+
+    def esperar(condicao):
+        limite = time.monotonic() + 5
+        while not condicao():
+            raiz.update()
+            assert time.monotonic() < limite, "A janela não chegou ao estado esperado."
+            time.sleep(.01)
+
+    def verificar():
+        raiz.geometry("600x450")
+        esperar(lambda: isinstance(raiz.focus_get(), tk.Text))
+        campo = raiz.focus_get()
+        painel = next(w for w in campo.master.winfo_children() if isinstance(w, tk.Frame))
+        historico = next(w for w in painel.winfo_children() if isinstance(w, tk.Text))
+        def encontrar(texto):
+            return historico.search(texto, "1.0")
+        def teclar():
+            campo.event_generate("<KeyPress-Return>")
+            campo.event_generate("<KeyRelease-Return>")
+        try:
+            esperar(lambda: encontrar("Posso registrar com Ana?"))
+            campo.insert("1.0", "O comprador é Paulo")
+            teclar()
+            for anterior, atual, resposta in [("Ana", "Paulo", "O comprador é Bruno"), ("Paulo", "Bruno", "pode")]:
+                antiga = f"Posso registrar com {anterior}?"
+                nova = f"Posso registrar com {atual}?"
+                esperar(lambda: encontrar(nova))
+                historico.yview(encontrar(antiga))
+                raiz.update()
+                assert historico.bbox(encontrar(antiga)) and not historico.bbox(encontrar(nova))
+                antes = list(enviados)
+                campo.insert("1.0", resposta)
+                campo.event_generate("<KeyPress-Return>")
+                campo.event_generate("<KeyPress-Return>")  # tecla segurada
+                raiz.update()
+                assert campo.get("1.0", "end-1c") == resposta and enviados == antes
+                assert historico.bbox(encontrar(nova)) and encontrar("Revisão anterior")
+                campo.event_generate("<KeyRelease-Return>")
+                teclar()
+            esperar(lambda: encontrar("Fim do teste"))
+            assert enviados == [("O comprador é Paulo", "ana"), ("O comprador é Bruno", "paulo"), ("pode", "bruno")]
+        finally:
+            raiz.tk.call(raiz.protocol("WM_DELETE_WINDOW"))
+            limite = time.monotonic() + 5
+            while raiz.tk.call("info", "commands", ".") and time.monotonic() < limite:
+                raiz.update()
+                time.sleep(.01)
+
+    monkeypatch.setattr(raiz, "mainloop", verificar)
+    janela.abrir_janela(Sessao)

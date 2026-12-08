@@ -95,6 +95,7 @@ def abrir_janela(conversa_factory: Callable[[], Conversa]) -> None:
     historico.pack(fill="both", expand=True)
     historico.tag_configure("autor", font=("Segoe UI", 10, "bold"), foreground="#336361", spacing1=4)
     historico.tag_configure("pergunta", font=("Segoe UI", 11, "bold"), foreground="#134e43", spacing1=3)
+    historico.tag_configure("anterior", foreground="#596561", font=("Segoe UI", 11, "italic"))
 
     estado = tk.StringVar(value="Iniciando a sessão no PaxPro…")
     tk.Label(area, textvariable=estado, anchor="w", bg="#edf3f1", fg="#355b54",
@@ -109,9 +110,15 @@ def abrir_janela(conversa_factory: Callable[[], Conversa]) -> None:
     encerrar = Event()
     revisao = None
     ocupado = True
+    aguarda_soltura = False
 
     def acrescentar(autor, mensagem, pergunta=""):
         historico.configure(state="normal")
+        if autor == "Assistente" and (anterior := historico.tag_ranges("pergunta")):
+            inicio, fim = anterior
+            historico.tag_remove("pergunta", inicio, fim)
+            historico.tag_add("anterior", inicio, fim)
+            historico.insert(inicio, "Revisão anterior · ", "anterior")
         historico.insert("end", autor + "\n", "autor")
         historico.insert("end", mensagem.removesuffix(pergunta))
         if pergunta:
@@ -121,16 +128,31 @@ def abrir_janela(conversa_factory: Callable[[], Conversa]) -> None:
         historico.see("end")
 
     def enviar(event):
-        nonlocal ocupado
+        nonlocal ocupado, aguarda_soltura
+        if aguarda_soltura:
+            return "break"
         if event.state & 1:  # O binding padrão do Text insere a quebra de linha.
             return None
         texto = campo.get("1.0", "end-1c").strip()
         if texto and not ocupado and not encerrar.is_set() and trabalhador.is_alive():
+            pergunta = historico.tag_ranges("pergunta")
+            if pergunta:
+                fim = f"{pergunta[1]} -1c"
+                # Perguntas longas podem ocupar mais de uma tela.
+                if not historico.bbox(fim):
+                    historico.see(fim)
+                    estado.set("Confira a revisão atual e pressione Enter novamente para responder.")
+                    aguarda_soltura = True
+                    return "break"
             ocupado = True
             entradas.put((texto, revisao))
             campo.delete("1.0", "end")
             estado.set("Conferindo sua mensagem…")
         return "break"
+
+    def soltar_enter(event):
+        nonlocal aguarda_soltura
+        aguarda_soltura = False
 
     def receber():
         nonlocal revisao, ocupado
@@ -161,6 +183,8 @@ def abrir_janela(conversa_factory: Callable[[], Conversa]) -> None:
 
     campo.bind("<Return>", enviar)
     campo.bind("<KP_Enter>", enviar)
+    campo.bind("<KeyRelease-Return>", soltar_enter)
+    campo.bind("<KeyRelease-KP_Enter>", soltar_enter)
     raiz.protocol("WM_DELETE_WINDOW", fechar)
     trabalhador = Thread(target=_trabalhar, args=(conversa_factory, entradas, saidas, encerrar),
                          name="PaxPro", daemon=False)
