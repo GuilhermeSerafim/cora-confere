@@ -8,7 +8,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import Error as BrowserError, Locator, Page, TimeoutError as BrowserTimeout, expect, sync_playwright
 
-from .modelos import Confirmacao, Hospedagem, Pessoa
+from .modelos import Confirmacao, Hospedagem, Pessoa, Recibo
+from .registro import digest_revisao
 
 
 ORIGEM = "https://app.paxpro.com.br"
@@ -30,6 +31,46 @@ class PaxProErro(RuntimeError):
 
 class GravacaoNaoEnviada(PaxProErro):
     """Falha na releitura anterior à chamada de clique em Salvar venda."""
+
+
+@dataclass(frozen=True)
+class Cartao:
+    numero: str
+    titulo: str
+    status: str
+
+
+@dataclass(frozen=True)
+class EstadoItem:
+    recibo: Recibo
+    desabilitado: bool
+    reabrir: bool
+
+
+@dataclass(frozen=True)
+class Financeiro:
+    carregado: bool
+    linhas: int | None
+    titulos: int | None
+    pago: int | None
+
+    @property
+    def vazio(self):
+        return self.carregado and self.linhas == self.titulos == self.pago == 0
+
+    @property
+    def situacao(self):
+        if self.vazio:
+            return "vazio"
+        if not self.carregado or self.linhas is None:
+            return "inconclusivo"
+        return "bloqueado"
+
+
+@dataclass(frozen=True)
+class Financeiros:
+    cliente: Financeiro
+    fornecedor: Financeiro
 
 
 @dataclass
@@ -230,6 +271,8 @@ class PaxPro:
             titulo = cartao.locator(".card-content label.limited-text").inner_text().strip()
             cancelada = cartao.get_by_text("CANCELADA", exact=True).is_visible()
             estado = "CANCELADA" if cancelada else cartao.locator(".status-bar-card img[title]").first.get_attribute("title")
+            if not cancelada and _normal(estado or "") == "cancelada":
+                raise PaxProErro("O cartão não exibe o texto do status CANCELADA.")
             resultado.append((numero[1], titulo, estado or ""))
         if len({r[0] for r in resultado}) != len(resultado):
             raise PaxProErro("Cartões duplicados na consulta.")
@@ -242,27 +285,46 @@ class PaxPro:
         return [self.ler(numero) for numero, _, _ in resultados]
 
     def ler(self, numero: str) -> Ficha:
+        c = self.cartao(numero)
+        return self._abrir_cartao(c.numero, c.titulo, c.status)
+
+    def cartao(self, numero: str) -> Cartao:
         if not re.fullmatch(r"\d+", numero):
             raise PaxProErro("Número de venda inválido.")
+        if not self._rascunho and urlsplit(self.pagina.url).path.rstrip("/") != "/sale/home":
+            self.conferir_conta()
+            # Uma caixa de resposta pode continuar sobre Salvar. Abra a busca por GET,
+            # sem reconhecer o aviso ou reenviar uma operação da ficha anterior.
+            self.pagina.goto(self.origem + "/sale/home/")
         encontrados = self._pesquisar("saleNumber", numero)
         if len(encontrados) != 1:
             raise PaxProErro("A venda solicitada não foi localizada de forma única.")
-        return self._abrir_cartao(*encontrados[0])
+        return Cartao(*encontrados[0])
 
     def _abrir_cartao(self, numero, titulo, estado):
-        p = self.pagina
-        cartao = p.locator(CARTOES).filter(has=p.get_by_text(f"Venda {numero}", exact=True))
-        cartao.locator('figure.step i[title="Editar"]').click()
-        p.wait_for_url(lambda url: urlsplit(url).path == "/sale" and parse_qs(urlsplit(url).query).get("n") == [numero])
-        self.conferir_conta()
-        item = self._item()
-        expect(item.locator('[name="booking"]')).not_to_have_value("", timeout=self.timeout)
+        item = self._editar_cartao(numero)
         revisao, viajante = self._reler(item, [], {})
         if _normal(revisao.titulo) != _normal(titulo):
             raise PaxProErro("Título da ficha diverge do cartão.")
         return Ficha(numero, revisao.titulo, estado, revisao,
                      item.locator("figure.quantity-itens").inner_text().strip(),
                      viajante.get_attribute("data-id"), viajante.get_attribute("data-contactid"))
+
+    def _editar_cartao(self, numero, *, permitir_recolhido=False):
+        p = self.pagina
+        cartao = p.locator(CARTOES).filter(has=p.get_by_text(f"Venda {numero}", exact=True))
+        cartao.locator('figure.step i[title="Editar"]').click()
+        p.wait_for_url(lambda url: urlsplit(url).path == "/sale" and parse_qs(urlsplit(url).query).get("n") == [numero])
+        self.conferir_conta()
+        if permitir_recolhido:
+            item = p.locator("article.new-sale-item:not(.empty-item)")
+            item.first.wait_for()
+            if item.count() != 1:
+                raise PaxProErro("É necessária uma única hospedagem.")
+        else:
+            item = self._item()
+        expect(item.locator('[name="booking"]')).not_to_have_value("", timeout=self.timeout)
+        return item
 
     def _item(self):
         artigos = self.pagina.locator("article.new-sale-item:not(.empty-item)")
@@ -524,7 +586,8 @@ class PaxPro:
     def _confirmar_aviso(self, mensagem: Locator):
         # Nos snapshots, o texto e OK ficam no mesmo contêiner. Nunca confirme outra caixa.
         mensagem.wait_for(timeout=self.timeout)
-        caixa = mensagem.locator("xpath=..")
+        formulario = mensagem.locator("xpath=ancestor::*[contains(concat(' ',normalize-space(@class),' '),' vex-dialog-form ')][1]")
+        caixa = formulario if formulario.count() == 1 else mensagem.locator("xpath=..")
         caixa.get_by_role("button", name=re.compile(r"^ok$", re.I)).click(timeout=self.timeout)
 
     def _aguardar_salvamento(self) -> str | None:
@@ -561,3 +624,204 @@ class PaxPro:
         self._rascunho = False
         self.pagina.get_by_role("button", name=re.compile("^Salvar venda$", re.I)).click()
         return self._aguardar_salvamento()
+
+    def abrir_item_cancelamento(self, cartao: Cartao) -> EstadoItem:
+        if cartao.status == "CANCELADA":
+            raise PaxProErro("O cartão já consta como cancelado.")
+        self._editar_cartao(cartao.numero, permitir_recolhido=True)
+        estado = self.estado_item(cartao.numero)
+        if estado.recibo.titulo != cartao.titulo:
+            raise PaxProErro("O título da ficha diverge do cartão.")
+        return estado
+
+    def estado_item(self, numero: str) -> EstadoItem:
+        self.conferir_conta()
+        if self._numero_na_ficha() != numero:
+            raise PaxProErro("A edição aberta não corresponde ao número da venda.")
+        itens = self.pagina.locator("article.new-sale-item:not(.empty-item)")
+        if itens.count() != 1 or itens.locator('[name=saleItemType]').input_value() != "DAILY_HOSTING":
+            raise PaxProErro("A ficha precisa ter uma única hospedagem.")
+        linha = self._contato(itens)
+        habilitado = itens.locator('header img[title="Cancelar"]:visible').count()
+        reabrir = itens.locator('header img[title="Reabrir"]:visible').count()
+        if (habilitado, reabrir) not in ((0, 1), (1, 0)):
+            raise PaxProErro("O estado do produto está inconclusivo.")
+
+        contato = linha.locator('img[title="Contato"]')
+        if not reabrir and contato.is_visible():
+            contato.click()
+        aviso = itens.get_by_role("heading", name="Contato desabilitado, reabilitar?", exact=True)
+        desabilitado = aviso.is_visible() or (bool(reabrir) and linha.evaluate("e=>e.classList.contains('disabled')"))
+        hospede = (linha.get_attribute("data-name") or "").strip()
+        if not desabilitado:
+            revisao, _ = self._reler(itens, [], {})
+            pessoa = revisao.dados.itens[0].viajantes[0]
+            nome = _nome(pessoa)
+            if hospede and _normal(hospede) != _normal(nome):
+                raise PaxProErro("O contato diverge do viajante da posição selecionada.")
+            hospede = nome
+            digest = digest_revisao(revisao)
+            contato.click()
+            if itens.locator('button.remove-traveller:visible').count() != 1:
+                raise PaxProErro("Não foi possível confirmar o viajante habilitado.")
+        else:
+            digest = ""
+        hosp = Recibo(
+            conta=self.conta, numero=numero, titulo=self.pagina.locator("#sale-name").input_value(),
+            localizador=itens.locator('[name=booking]').input_value(), hospede=hospede,
+            hotel=itens.locator('[data-name=providerService] input.autocomplete-input').input_value(),
+            entrada=_data(itens.locator('[name=startDate]').input_value()),
+            saida=_data(itens.locator('[name=endDate]').input_value()),
+            posicao_item=itens.locator("figure.quantity-itens").text_content().strip(),
+            id_viajante=linha.get_attribute("data-id"), id_contato=linha.get_attribute("data-contactid"),
+            digest=digest,
+        )
+        if not all((hosp.hospede, hosp.localizador, hosp.posicao_item, hosp.hotel)):
+            raise PaxProErro("A identidade da hospedagem ou do viajante está incompleta.")
+        return EstadoItem(hosp, desabilitado, bool(reabrir))
+
+    def _rota_financeira(self, caminho, numero):
+        u = urlsplit(self.pagina.url)
+        if (f"{u.scheme}://{u.netloc}" != self.origem or u.path != caminho
+                or parse_qs(u.query).get("n") != [numero]):
+            raise PaxProErro("A página financeira não identifica a venda esperada.")
+        self.conferir_conta()
+
+    def _abrir_financeiro(self, caminho, numero, antes_de_confirmar):
+        p = self.pagina
+        # A interface carrega os dados da venda neste GET normal. Totais iniciais podem ser zero.
+        esperado = self.origem + "/api/sale/" + numero
+        aviso = p.get_by_text("Salvar esta venda resultará no seu fechamento. Deseja continuar?", exact=True)
+        sucesso = p.get_by_text("Venda salva com sucesso. Caso necessite alterar esta venda, cancele todos os títulos.", exact=True)
+        painel = p.locator("article.payment-panel" if caminho.endswith("finalize") else "article.provider-panel")
+        with p.expect_response(lambda r: r.url.split("?")[0] == esperado and r.request.method == "GET",
+                               timeout=self.timeout) as consulta:
+            resp = p.goto(self.origem + caminho + "?n=" + numero, wait_until="domcontentloaded")
+            if resp is None or not resp.ok:
+                raise PaxProErro("A página financeira não carregou.")
+            self._rota_financeira(caminho, numero)
+            painel.or_(aviso).or_(sucesso).filter(visible=True).first.wait_for()
+            if aviso.is_visible():
+                if antes_de_confirmar is None:
+                    raise PaxProErro("O acesso ao financeiro exige autorização para salvar a venda.")
+                self._rota_financeira(caminho, numero)
+                antes_de_confirmar()
+                self._confirmar_aviso(aviso)
+                painel.or_(sucesso).filter(visible=True).first.wait_for()
+            if sucesso.is_visible():
+                self._confirmar_aviso(sucesso)
+        if not consulta.value.ok or consulta.value.finished():
+            raise PaxProErro("A consulta financeira da venda ficou inconclusiva.")
+        self._rota_financeira(caminho, numero)
+        return painel
+
+    def financeiros(self, numero: str, *, antes_de_confirmar=None) -> Financeiros:
+        # As duas rotas pertencem à interface autenticada. Nunca alteramos títulos ou parcelas.
+        alvo = self.estado_item(numero).recibo
+        lados = []
+        for lado, caminho in (("cliente", "/sale/finalize"), ("fornecedor", "/sale/provider")):
+            try:
+                painel = self._abrir_financeiro(caminho, numero, antes_de_confirmar)
+                lados.append(self._ler_financeiro(painel, lado, alvo))
+            except (BrowserError, AssertionError, PaxProErro):
+                lados.append(Financeiro(False, None, None, None))
+                # Uma tela ou alvo desconhecido impede confirmar outro aviso de navegação.
+                if lado == "cliente":
+                    lados.append(Financeiro(False, None, None, None))
+                    break
+        return Financeiros(*lados)
+
+    def _ler_financeiro(self, painel, lado, alvo):
+        cliente = lado == "cliente"
+        cabecalho = "Pagamento Cliente Agência" if cliente else "Títulos do fornecedor"
+        if _normal(painel.locator(":scope > header:visible").inner_text()) != _normal(cabecalho):
+            raise PaxProErro("O cabeçalho financeiro diverge do esperado.")
+        artigo = painel.locator("section.payment-section" if cliente else "article.provider-installments")
+        artigo.first.wait_for()
+        if artigo.count() != 1:
+            raise PaxProErro("A região financeira da hospedagem não é única.")
+        resumo = artigo.locator(".payment-summary:visible")
+        resumo.get_by_text(re.compile(r"^" + ("sumário" if cliente else "resumo fornecedor") + r"\s*\(brl\)$", re.I)).wait_for()
+
+        def valor(seletor, rotulo):
+            campo = resumo.locator(seletor + ":visible")
+            texto = campo.inner_text().strip()
+            if _normal(campo.locator("xpath=..").inner_text()) != _normal(rotulo + " " + texto):
+                raise PaxProErro("Rótulo do total financeiro ilegível.")
+            return _dinheiro(texto)
+
+        if cliente:
+            titulos = valor(".installment-total", "Total de títulos")
+            pago = valor(".payment-total-paid", "Valor pago")
+            liquido = valor(".sale-liquid-total", "Total líquido")
+            restante = valor(".payment-remaining", "Valor restante")
+            regiao = artigo.locator(".payment-items")
+            regiao.wait_for(state="attached")
+            # No PaxPro, o contêiner vazio ocupa a largura da coluna e tem altura zero.
+            if not regiao.evaluate("""e => e.getBoundingClientRect().width > 0 &&
+                    getComputedStyle(e).visibility === 'visible' && e.checkVisibility({opacityProperty:true})"""):
+                raise PaxProErro("A região de títulos do cliente não está exibida.")
+            linhas = regiao.locator(":scope > *").count()
+            if linhas == 0 and regiao.text_content().strip():
+                raise PaxProErro("Conteúdo não reconhecido na área de títulos do cliente.")
+        else:
+            titulos = valor(".provider-installment-total", "Títulos")
+            pago = valor(".provider-total-paid", "Pago")
+            liquido = valor(".payment-total-price", "Fornecedor")
+            restante = valor(".provider-installment-value-remaining", "Restante")
+            topo = artigo.locator(".top-provider:visible")
+            reserva = topo.locator("label.installment-provider-sale-item:visible").inner_text()
+            if _normal(reserva) != _normal("Diária de hospedagem - Reserva " + alvo.localizador):
+                raise PaxProErro("O financeiro do fornecedor diverge da reserva.")
+            # Mesmo sem títulos, o PaxPro exibe um bloco com três rótulos e o botão de adicionar.
+            vazio = topo.evaluate("""e => {
+                const filhos = (n, ...seletores) => n.children.length === seletores.length &&
+                    seletores.every((s,i)=>n.children[i].matches(s) && n.children[i].getClientRects().length);
+                if (!filhos(e,'.provider-installments-container','div.grid-100.tablet-grid-100.mobile-grid-100','.add-payment-item')) return false;
+                const [lista, espaco, adicionar] = e.children;
+                if (!filhos(lista,'div') || !filhos(lista.firstElementChild,
+                    'label.installment-provider-name','label:not([class])','label.installment-provider-sale-item')) return false;
+                return [...lista.firstElementChild.children].every(l=>l.childElementCount===0) &&
+                    !espaco.childElementCount && !espaco.textContent.trim() && filhos(adicionar,'button.new-title');
+            }""")
+            linhas = 0 if vazio else None
+        return Financeiro(liquido == restante + titulos, linhas, titulos, pago)
+
+    def _alvo_atual(self, r: Recibo, desabilitado: bool, reabrir: bool):
+        e = self.estado_item(r.numero)
+        if (e.desabilitado != desabilitado or e.reabrir != reabrir
+                or e.recibo.model_copy(update={"digest": r.digest}) != r
+                or (not desabilitado and e.recibo.digest != r.digest)):
+            raise PaxProErro("O alvo ou o estado da hospedagem mudou antes do comando.")
+        return self.pagina.locator("article.new-sale-item:not(.empty-item)")
+
+    def _confirmar_na_venda(self, r, mensagem):
+        aviso = self.pagina.get_by_text(mensagem, exact=True)
+        aviso.wait_for(timeout=self.timeout)
+        self.conferir_conta()
+        if self._numero_na_ficha() != r.numero or self.pagina.locator("#sale-name").input_value() != r.titulo:
+            raise PaxProErro("A confirmação não pertence à venda aprovada.")
+        self._confirmar_aviso(aviso)
+
+    def remover_viajante(self, recibo: Recibo) -> None:
+        item = self._alvo_atual(recibo, False, False)
+        item.locator("button.remove-traveller:visible").click()
+        self._confirmar_na_venda(recibo, "Deseja realmente remover este item?")
+        item.get_by_role("heading", name="Contato desabilitado, reabilitar?", exact=True).wait_for()
+
+    def cancelar_item(self, recibo: Recibo) -> None:
+        item = self._alvo_atual(recibo, True, False)
+        item.locator('header img[title="Cancelar"]:visible').click()
+        self._confirmar_na_venda(recibo, "O cancelamento deste item de venda permitirá a re-importação de itens importados nesta venda, se for o caso.")
+        item.locator('header img[title="Reabrir"]:visible').wait_for()
+
+    def salvar_cancelamento(self, recibo: Recibo) -> None:
+        self._alvo_atual(recibo, True, True)
+        self.pagina.get_by_role("button", name=re.compile("^Salvar venda$", re.I)).click()
+        fechamento = "Salvar esta venda resultará no seu fechamento. Deseja continuar?"
+        aviso = self.pagina.get_by_text(fechamento, exact=True)
+        sucesso = self.pagina.get_by_text("Venda salva com sucesso.", exact=True)
+        aviso.or_(sucesso).filter(visible=True).wait_for(timeout=self.timeout)
+        if aviso.is_visible():
+            self._confirmar_na_venda(recibo, fechamento)
+        self._confirmar_aviso(sucesso)

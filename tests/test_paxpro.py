@@ -248,3 +248,59 @@ def test_erro_durante_ultima_leitura_prova_que_clique_nao_foi_enviado(pagina_tes
     with pytest.raises(GravacaoNaoEnviada, match="diárias"):
         pax.salvar()
     assert pagina_teste.evaluate("window.gravacoes") == 0
+
+def test_cancelamento_em_chromium_conclui_apenas_com_cartao(pagina_teste, tmp_path):
+    from paxpro_demo.cancelamento import Cancelamento
+    from paxpro_demo.modelos import Resposta
+    from paxpro_demo.registro import Registro
+
+    pax = preparar_pagina(pagina_teste, "aviso-financeiro")
+    recibo = pax.abrir_item_cancelamento(pax.cartao("999")).recibo
+    registro = Registro(tmp_path / "r.db")
+    fluxo = Cancelamento(pax, registro)
+    turno = fluxo.iniciar(recibo)
+    assert pagina_teste.evaluate("window.gravacoes") == 0
+    fim = fluxo.responder(Resposta(tipo="aprovacao"), turno.revisao)
+    assert "CANCELADA" in fim.mensagem
+    assert pax.cartao("999").status == "CANCELADA"
+    assert pagina_teste.evaluate("window.gravacoes") == 2
+    assert registro.pendentes() == []
+    registro.fechar()
+
+
+@pytest.mark.parametrize("modo,lado,inconclusivo", [
+    ("linha-cliente","cliente",False),("linha-fornecedor","fornecedor",True),
+    ("ausente-cliente","cliente",True),("ausente-fornecedor","fornecedor",True),
+])
+def test_regioes_financeiras_reais_com_total_zero(pagina_teste, modo, lado, inconclusivo):
+    pax = preparar_pagina(pagina_teste, modo)
+    pax.abrir_item_cancelamento(pax.cartao("999"))
+    fin = getattr(pax.financeiros("999"), lado)
+    assert not fin.vazio
+    if inconclusivo:
+        assert fin.linhas is None
+    else:
+        assert fin.linhas == 1 and fin.titulos == fin.pago == 0
+    assert pagina_teste.evaluate("window.gravacoes") == 0
+
+def test_aguarda_aviso_e_reconfere_numero_antes_de_dar_ok(pagina_teste):
+    pax = preparar_pagina(pagina_teste, "normal")
+    recibo = pax.abrir_item_cancelamento(pax.cartao("999")).recibo
+    pagina_teste.evaluate("""() => {
+        const b = document.querySelector('.remove-traveller');
+        b.onclick=()=>setTimeout(()=>{
+            history.replaceState(null,'','/sale?n=998');
+            const caixa=document.createElement('div');
+            caixa.innerHTML='<p>Deseja realmente remover este item?</p><button>Ok</button>';
+            caixa.querySelector('button').onclick=()=>sessionStorage.setItem('okIndevido','1');
+            document.body.append(caixa);
+        },350);
+    }""")
+    with pytest.raises(PaxProErro, match="venda"):
+        pax.remover_viajante(recibo)
+    assert pagina_teste.evaluate("sessionStorage.getItem('okIndevido')") is None
+
+def test_icone_sozinho_nao_comprova_cartao_cancelado(pagina_teste):
+    pax = preparar_pagina(pagina_teste, "somente-icone")
+    with pytest.raises(PaxProErro, match="status"):
+        pax.cartao("999")

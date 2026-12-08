@@ -10,7 +10,8 @@ Object.defineProperty(window, "gravacoes", {get:()=>Number(sessionStorage.getIte
 function card(numero,titulo) {
   return `<div class="panel card"><span class="title-sale">Venda ${numero}</span>
     <figure class="step" onclick="location.href='/sale?n=${numero}'"><i title="Editar">Editar</i></figure>
-    <div class="status-bar-card"><img title="Vendas abertas"></div>
+    <div class="status-bar-card">${numero==="999" && sessionStorage.cancelada==="sim" ? "CANCELADA" :
+      (modo==="somente-icone" ? '<img title="CANCELADA">' : '<img title="Vendas abertas">')}</div>
     <div class="card-content"><label class="limited-text">${titulo}</label></div></div>`;
 }
 if(location.pathname === "/sale/home/") {
@@ -41,6 +42,33 @@ if(location.pathname === "/sale/home/") {
     el(".loading-spinner-container").hidden=true;
     el(".see-more-new-sales").disabled=true;
   };
+} else if(["/sale/finalize","/sale/provider"].includes(location.pathname)) {
+  const cliente=location.pathname.endsWith("finalize");
+  const valor=(cls,rotulo,total="0,00")=>`<div><label>${rotulo}</label> <span class="${cls}">${total}</span></div>`;
+  const resumo = cliente
+    ? valor("installment-total","Total de títulos")+valor("payment-total-paid","Valor pago")+
+      valor("sale-liquid-total","Total líquido","840,00")+valor("payment-remaining","Valor restante","840,00")
+    : valor("provider-installment-total","Títulos")+valor("provider-total-paid","Pago")+
+      valor("payment-total-price","Fornecedor","840,00")+valor("provider-installment-value-remaining","Restante","840,00");
+  const regiao=cliente ? '<div class="payment-items"></div>' : `<div class="top-provider"><div class="provider-installments-container">
+    <div><label class="installment-provider-name">Operadora Teste</label><label> - </label>
+    <label class="installment-provider-sale-item">Diária de hospedagem - Reserva TESTE-PRESENTE</label></div></div>
+    <div class="grid-100 tablet-grid-100 mobile-grid-100">&nbsp;</div><div class="add-payment-item"><button class="new-title">Adicionar Novo Título</button></div></div>`;
+  const mostrar=async()=>{
+    await fetch("/api/sale/"+new URLSearchParams(location.search).get("n"));
+    main.innerHTML=`<article class="${cliente?"payment-panel":"provider-panel"}"><header>${cliente?"PAGAMENTO CLIENTE AGÊNCIA":"TÍTULOS DO FORNECEDOR"}</header>
+      <${cliente?'section class="payment-section"':'article class="provider-installments"'}><div class="payment-summary">
+      <b>${cliente?"SUMÁRIO (BRL)":"RESUMO FORNECEDOR (BRL)"}</b>${resumo}</div>${regiao}</${cliente?"section":"article"}></article>`;
+    if(modo==="linha-"+(cliente?"cliente":"fornecedor")) {
+      const linha=document.createElement("div");linha.textContent="Parcela 1 0,00";
+      el(cliente?".payment-items":".provider-installments-container").append(linha);
+    }
+    if(modo==="ausente-"+(cliente?"cliente":"fornecedor")) el(cliente?".payment-items":".top-provider").remove();
+  };
+  if(modo==="aviso-financeiro" && !cliente) {
+    main.innerHTML='<div><p>Salvar esta venda resultará no seu fechamento. Deseja continuar?</p><button>Ok</button></div>';
+    el("button").onclick=()=>{sessionStorage.setItem("gravacoes",window.gravacoes+1);mostrar()};
+  } else mostrar();
 } else if(location.pathname === "/sale") {
   const salva=location.search === "?n=999";
   const catalogo={provider:["Operadora Teste"],providerService:["Hotel Um","Hotel Dois"],meal:["Café"],accomodationCategory:["Standard"],passenger:["Comprador Fictício"]};
@@ -57,11 +85,12 @@ if(location.pathname === "/sale/home/") {
     <input name="booking" value="${salva?"TESTE-PRESENTE":""}">
     ${["emissionDate","startDate","endDate"].map((n,i)=>`<input name="${n}" value="${salva?["08/12/2026","10/01/2027","13/01/2027"][i]:""}">`).join("")}
     <input class="sale-item-daily" disabled value="${salva?"3":""}"><select name="accomodationType"><option>Double</option></select>
-    <figure class="quantity-itens">1</figure><h4>Viajante</h4>
-    <section class="contact-traveler"><ul class="list-edit-itens"><li data-id="456" data-contactid="789">
+    <header><figure class="quantity-itens">1</figure><img title="Cancelar"><img title="Reabrir" hidden></header><h4>Viajante</h4>
+    <section class="contact-traveler"><ul class="list-edit-itens"><li data-id="456" data-contactid="789" data-name="${salva?"Ana Teste":""}">
     <button><img title="Contato"></button><button><img title="Recebimento"></button></li></ul></section>
     <section id="contato"><input class="contact-name" name="name" value="${salva?"Ana":""}">
-    <input class="contact-surname" name="lastName" value="${salva?"Teste":""}"></section>
+    <input class="contact-surname" name="lastName" value="${salva?"Teste":""}"><button class="remove-traveller" title="Remover Viajante">Remover Viajante</button>
+    <h4 id="desabilitado" hidden>Contato desabilitado, reabilitar?</h4></section>
     <section id="tarifa" hidden><select name="sellCurrency"><option>REAL</option></select>
     <input name="sellValue" value="0,00"><input name="totalSellValue" value="0,00"><input name="clientDiscount" value="0,00">
     <input name="sellAdditionalTax" value="0,00"></section></div></article>
@@ -76,6 +105,24 @@ if(location.pathname === "/sale/home/") {
   el("#salvar").onclick=()=>sessionStorage.setItem("gravacoes",window.gravacoes+1);
   nome("saleItemType").onchange=()=>{el("#hospedagem").hidden=false;el("#sale-name").value="Diária de hospedagem"};
   if(salva) {nome("saleItemType").value="DAILY_HOSTING";el("#hospedagem").hidden=false;}
+  if(salva){
+    function aviso(mensagem,ok){
+      const form=document.createElement("div");form.className="vex-dialog-form";
+      form.innerHTML='<div><p></p></div><div><button>Ok</button></div>';
+      el("p",form).textContent=mensagem;el("button",form).onclick=()=>{form.remove();ok()};main.append(form);
+    }
+    el(".remove-traveller").onclick=()=>aviso("Deseja realmente remover este item?",()=>{
+      el("#desabilitado").hidden=false;el(".remove-traveller").hidden=true;el(".list-edit-itens li").classList.add("disabled");
+    });
+    el("header [title=Cancelar]").onclick=()=>aviso("O cancelamento deste item de venda permitirá a re-importação de itens importados nesta venda, se for o caso.",()=>{
+      el("header [title=Cancelar]").hidden=true;el("header [title=Reabrir]").hidden=false;
+    });
+    el("#salvar").onclick=()=>aviso("Salvar esta venda resultará no seu fechamento. Deseja continuar?",()=>{
+      sessionStorage.setItem("gravacoes",window.gravacoes+1);
+      if(!el("header [title=Reabrir]").hidden)sessionStorage.cancelada="sim";
+      aviso("Venda salva com sucesso.",()=>{});
+    });
+  }
   todos("[data-url]").forEach(g=>{
     const entrada=el("input",g), lista=el("ul",g), chave=g.dataset.name;
     entrada.onkeyup=async e=>{

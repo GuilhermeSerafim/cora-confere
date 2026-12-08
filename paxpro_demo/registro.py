@@ -36,6 +36,12 @@ class Pendencia:
     numero: str | None
     versao: int
     fase: str | None = None
+    titulo_hash: str | None = None
+    alvo_hash: str | None = None
+    navegacoes: int = 0
+    financeiro_cliente: str | None = None
+    financeiro_fornecedor: str | None = None
+    retorno_final: str | None = None
 
 
 def _texto(valor: str | None) -> str:
@@ -123,6 +129,13 @@ class Registro:
                               WHERE operacao = 'cancelar' AND etapa <> 'concluida' ''')
             db.execute('''CREATE UNIQUE INDEX IF NOT EXISTS intencoes_ativas
                           ON intencoes(chave, operacao) WHERE etapa <> 'concluida' ''')
+            nomes = {c['name'] for c in colunas}
+            for nome, tipo in [('titulo_hash', 'TEXT'), ('alvo_hash', 'TEXT'),
+                               ('financeiro_cliente', 'TEXT'), ('financeiro_fornecedor', 'TEXT'),
+                               ('retorno_final', 'TEXT'),
+                               ('navegacoes', 'INTEGER NOT NULL DEFAULT 0')]:
+                if nome not in nomes:
+                    db.execute(f'ALTER TABLE intencoes ADD COLUMN {nome} {tipo}')
 
     @contextmanager
     def _sessao(self, *, escrita: bool = False) -> Iterator[sqlite3.Connection]:
@@ -160,12 +173,15 @@ class Registro:
         return Pendencia(**linha) if linha else None
 
     def iniciar(self, chave: str, operacao: str, revisao: str, *, referencia: str,
-                digest: str, apos: int | None = None) -> bool:
+                digest: str, apos: int | None = None, titulo_hash: str | None = None,
+                alvo_hash: str | None = None) -> bool:
         """Persiste a intenção antes de qualquer ação que possa gravar no PaxPro."""
         if not chave.strip() or not revisao.strip() or not referencia.strip():
             raise ValueError('A intenção exige chave, revisão e referência.')
         if operacao not in ('criar', 'cancelar') or not re.fullmatch(r'[0-9a-f]{64}', digest):
             raise ValueError('Operação ou hash da revisão inválido.')
+        if any(v is not None and not re.fullmatch(r'[0-9a-f]{64}', v) for v in (titulo_hash, alvo_hash)):
+            raise ValueError('Identidade de cancelamento inválida.')
         referencia = referencia.strip()
         numero = referencia if operacao == 'cancelar' else None
         if numero is not None and not re.fullmatch(r'[0-9]+', numero):
@@ -190,9 +206,9 @@ class Registro:
                 if repetida:
                     return False
                 insercao = db.execute('''INSERT INTO intencoes
-                    (chave, operacao, revisao, referencia, digest, etapa, numero)
-                    VALUES (?, ?, ?, ?, ?, 'iniciada', ?) ON CONFLICT DO NOTHING''',
-                    (chave, operacao, revisao, referencia, digest, numero))
+                                         (chave, operacao, revisao, referencia, digest, etapa, numero, titulo_hash, alvo_hash)
+                                         VALUES (?, ?, ?, ?, ?, 'iniciada', ?, ?, ?) ON CONFLICT DO NOTHING''',
+                                      (chave, operacao, revisao, referencia, digest, numero, titulo_hash, alvo_hash))
                 if insercao.rowcount == 0:
                     return False
                 identificador = insercao.lastrowid
@@ -248,6 +264,28 @@ class Registro:
         finally:
             if chave not in self._posses:
                 trava.close()
+
+    def marcar_navegacao(self, chave: str) -> None:
+        """Persiste a intenção antes de reconhecer o aviso de salvamento financeiro."""
+        posse = self._posses.get((chave, 'cancelar'))
+        if posse is None:
+            raise ValueError('A navegação exige a posse do cancelamento.')
+        with self._sessao(escrita=True) as db:
+            mudou = db.execute('''UPDATE intencoes SET navegacoes=navegacoes+1, versao=versao+1
+                WHERE id=? AND etapa <> 'concluida' AND fase IS NOT 'salvar_final' ''', (posse[0],))
+            if mudou.rowcount != 1:
+                raise ValueError('Navegação financeira fora da etapa autorizada.')
+
+    def observar_cancelamento(self, chave: str, *, cliente=None, fornecedor=None, retorno=None) -> None:
+        posse = self._posses.get((chave, 'cancelar'))
+        permitidos = (None, 'vazio', 'bloqueado', 'inconclusivo')
+        if posse is None or cliente not in permitidos or fornecedor not in permitidos or retorno not in (None, 'sucesso', 'incerto'):
+            raise ValueError('Observação de cancelamento inválida ou sem posse.')
+        with self._sessao(escrita=True) as db:
+            db.execute('''UPDATE intencoes SET financeiro_cliente=COALESCE(?,financeiro_cliente),
+                          financeiro_fornecedor=COALESCE(?,financeiro_fornecedor),
+                          retorno_final=COALESCE(?,retorno_final), versao=versao+1 WHERE id=?''',
+                       (cliente, fornecedor, retorno, posse[0]))
 
     def marcar_fase(self, chave: str, fase: str) -> None:
         """Persiste a próxima ação de cancelamento antes de executá-la e mantém a posse."""
