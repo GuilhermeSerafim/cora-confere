@@ -5,7 +5,7 @@ from decimal import Decimal
 import re
 from urllib.parse import parse_qs, urlsplit
 
-from playwright.sync_api import Error as BrowserError, Locator, Page, expect, sync_playwright
+from playwright.sync_api import Error as BrowserError, Locator, Page, TimeoutError as BrowserTimeout, expect, sync_playwright
 
 from .modelos import Confirmacao, Hospedagem, Pessoa
 
@@ -262,9 +262,18 @@ class PaxPro:
         for termo in termos:
             entrada.click()
             entrada.fill("")
-            with self.pagina.expect_response(lambda r: _resposta_consulta(r, self.origem, "text", termo, caminho)) as evento:
-                entrada.fill(termo)
-                entrada.press("End")
+            try:
+                with self.pagina.expect_response(
+                    lambda r: _resposta_consulta(r, self.origem, "text", termo, caminho)
+                ) as evento:
+                    entrada.fill(termo)
+                    entrada.press("End")
+            except BrowserTimeout:
+                # Comprador sem resposta não equivale a comprador sem cadastro.
+                if not tentar_prefixo:
+                    raise
+                opcoes = []
+                continue
             if not evento.value.ok or evento.value.finished():
                 raise PaxProErro("Falha na consulta de cadastro.")
             lista = grupo.locator("ul.autocomplete-list li[data-value]:visible")

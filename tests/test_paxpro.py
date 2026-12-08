@@ -1,5 +1,6 @@
 from datetime import date
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from paxpro_demo.modelos import Confirmacao, Hospedagem, Pessoa
 
@@ -116,4 +117,33 @@ def test_primeiro_viajante_eh_proposta_ate_aprovacao(pagina_teste, indicado):
     assert revisao.dados.comprador is None
     assert revisao.comprador_apos_gravar == hospede
     assert ("comprador" in revisao.pendencias) == (not indicado)
+    assert pagina_teste.evaluate("window.gravacoes") == 0
+
+
+@pytest.mark.parametrize(("modo", "expirar_prefixo", "esperado"), [
+    ("normal", False, "Hotel Um"),
+    ("normal", True, None),
+    ("homonimos", False, None),
+])
+def test_hotel_expirado_tenta_prefixo_uma_vez(pagina_teste, modo, expirar_prefixo, esperado):
+    pax = preparar_pagina(pagina_teste, modo)
+    pagina_teste.set_default_timeout(900)
+    consultas = []
+
+    def responder(rota):
+        termo = parse_qs(urlsplit(rota.request.url).query)["text"][0]
+        consultas.append(termo)
+        if termo == "Hotel Um" or expirar_prefixo:
+            rota.abort()
+        else:
+            rota.fulfill(body="[]", content_type="application/json")
+
+    pagina_teste.route("**/cadastro/providerService?*", responder)
+    revisao = pax.preparar(confirmacao())
+    assert consultas == ["Hotel Um", "Hotel"]
+    assert revisao.dados.itens[0].hotel == esperado
+    assert ("hotel" in revisao.pendencias) == (esperado is None)
+    if modo == "homonimos":
+        assert revisao.ambiguidades["hotel"] == ["Hotel Um", "Hotel Um"]
+    pax.descartar()
     assert pagina_teste.evaluate("window.gravacoes") == 0
