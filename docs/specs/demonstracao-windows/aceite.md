@@ -29,6 +29,8 @@ O aplicativo passa a registrar, na conclusão de uma criação, o hash da identi
 
 Ao receber uma nova confirmação, a conversa invalida o recibo anterior. O teste integrado com duas vendas simuladas verificou que, ao concluir a segunda sem um identificador de contato, o pedido de cancelamento deixa a primeira venda intacta. Reapresentar a confirmação original ainda recupera o recibo da primeira venda quando a identidade confere.
 
+**Entrega 0.1.1.** O instalador `dist\PaxProDemo-Setup.exe` tem 284.487.956 bytes e SHA-256 `0C77CCD3309114E10A24D6116A4A0D7A143A3DD9257E7BAB0E904AEEE30AF1D4`. A suíte passou com 214 testes. Em 08/12/2026, a reinstalação por usuário preservou a configuração privada. O atalho **Iniciar → PaxPro Demo** abriu o Chromium incluído e a conversa autenticada exibiu a mensagem para colar uma confirmação. Encerramos a janela nesse ponto. A leitura do diário antes e depois confirmou as mesmas duas operações concluídas da venda 132. [Abertura pelo atalho na versão 0.1.1](imagens/abertura-0.1.1.png)
+
 ## Avaliação pela agência
 
 Depois de assistir à demonstração, Gil avalia se a rotina resolve seu trabalho e quais ajustes seriam necessários. A planilha mensal fica fora da demo. Os tipos de venda cobertos pelo piloto pago e as condições de gravação automática dependem de acordo com a agência. [Perguntas da descoberta](../../context/perguntas-e-resultados.md) · [Condições comerciais apresentadas](../../context/proposta-inicial-paxpro.md#condições-comerciais-apresentadas)
