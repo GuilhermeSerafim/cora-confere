@@ -28,15 +28,16 @@ Read {confirmacao}. Find the supplier's booking reference and the information ne
 **Constraints:**
 
 - You MUST use visible cards to count matches. The message **Sem mais resultados** can appear for both an empty result and a successful match.
-- You MUST open and compare plausible matches by booking reference, hotel, dates and traveler.
+- You MUST use **Editar** on each plausible result card to inspect that existing sale and compare its booking reference, hotel, dates and traveler. This is a read-only check.
 - On a single verified existing match, You MUST display the outcome to the operator who initiated this run, in both modes: “Esta hospedagem já está cadastrada na venda nº {numero_encontrado} do PaxPro. Nenhuma nova venda foi criada.” Replace the placeholder with the actual number from the matching record. Record an existing-sale outcome in the checkpoint and end before opening a new form. The checkpoint alone does not notify the operator.
-- When the match is uncertain, You MUST show the candidate sale numbers to the operator, ask which record corresponds to the booking and pause. Zero cards allow moving on only after checking the reference and active filters.
+- When the match is uncertain, You MUST show candidate sale numbers and the specific discrepancy or ambiguity to the operator, ask whether any candidate corresponds to the booking, and pause.
+- If the initial search shows zero result cards, You MUST check the reference against the supplier confirmation and the active filters, including the date range. If a search value changes, run **Buscar Vendas** again and evaluate the new results. Proceed to step 2 only when the checked search still returns zero cards and no previous save is pending.
 - You MUST read any existing checkpoint before starting. If a save was previously attempted, reconcile it using step 6 before another creation.
 - You MUST record the result and stage in `{pasta_execucao}/registro.md`.
 
-### 2. Abrir a ficha
+### 2. Iniciar uma nova venda e escolher o produto
 
-Open **Vendas → nova venda**. Review **Data da venda** and **Consultor**. Choose **Diária de hospedagem** in **Selecione o item de venda**.
+Select **Nova venda** on the **Vendas** dashboard to start a blank sale. Review **Data da venda** and **Consultor**. In **Selecione o item de venda**, choose **Diária de hospedagem** to show the hotel and traveler fields. This leaves the sale in draft until the authorized save in step 5.
 
 **Constraints:**
 

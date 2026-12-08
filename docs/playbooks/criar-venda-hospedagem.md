@@ -12,8 +12,8 @@ Use este procedimento quando a agência já vendeu a hospedagem e precisa criar 
 flowchart LR
   A["Buscar e conferir a reserva"] --> B{"Já existe?"}
   B -->|Sim| C["Avisar e mostrar o nº da venda"]
-  B -->|Dúvida| G["Pedir conferência"]
-  B -->|Não| D["Preencher a hospedagem"]
+  B -->|Dúvida| G["Mostrar a diferença e perguntar à Gil"]
+  B -->|Não| D["Nova venda → Diária de hospedagem"]
   D --> E["Revisar e salvar"]
   E --> F["Reabrir e conferir"]
 ```
@@ -31,21 +31,21 @@ Use uma sessão do PaxPro na conta certa, com acesso a **Vendas**. Peça à agê
 
 ## 1. Procurar a reserva
 
-Abra **Vendas → Buscar Venda**. Digite o código do fornecedor em **Reserva/Localizador** e clique em **Buscar Vendas**. Conte os cartões. **Sem mais resultados** também aparece quando a busca encontra uma venda.
+Abra **Vendas → Buscar Venda**. Em **Reserva/Localizador**, digite o código da reserva que consta na confirmação do fornecedor. Clique em **Buscar Vendas**. Cada cartão representa uma venda encontrada. A mensagem **Sem mais resultados** indica o fim da lista e também aparece quando há um cartão.
 
 ![Filtro usado para buscar a confirmação do fornecedor.](imagens/criar-venda-hospedagem/buscar-reserva.png)
 
-Se aparecer um cartão, abra a ficha e compare o localizador, o hotel, as datas e o viajante com a confirmação.
+**A busca encontrou uma venda.** No cartão com o número dessa venda, clique em **Editar** para consultar o cadastro existente. Compare o localizador, o hotel, as datas e o viajante com a confirmação recebida.
 
 **Mesma hospedagem confirmada.** Mostre o resultado a quem iniciou o lançamento. Por exemplo, se o registro encontrado for o 127, exiba “Esta hospedagem já está cadastrada na venda nº 127 do PaxPro. Nenhuma nova venda foi criada.” Use o número encontrado na consulta e encerre o fluxo aqui.
 
-**Correspondência incerta.** Mostre os números das vendas candidatas e peça que a pessoa identifique a correta. Aguarde a resposta antes de continuar.
+**Algum dado diverge ou há mais de uma venda possível.** Mostre a quem iniciou o lançamento o número de cada venda possível e o dado que precisa de conferência. Se a data de saída divergir, pergunte, por exemplo, “Na venda 127, a saída é 14/01. Na confirmação, é 13/01. Essa confirmação se refere à venda 127?” Aguarde a resposta.
 
-**Zero cartões.** Confira o localizador e os filtros antes de abrir uma nova ficha.
+**A busca não encontrou nenhuma venda.** Compare o localizador digitado com o da confirmação. Confira se algum filtro, como o período da venda, pode ter ocultado o resultado. Se corrigir o código ou mudar um filtro, clique em **Buscar Vendas** novamente. Se a busca conferida continuar vazia, siga para **Vendas → Nova venda** para iniciar o cadastro.
 
-## 2. Abrir a ficha de hospedagem
+## 2. Iniciar uma nova venda e escolher o produto
 
-No painel de **Vendas**, clique em **nova venda**. Confira **Data da venda** e **Consultor**. Em **Selecione o item de venda**, escolha **Diária de hospedagem**. A seção do hotel e a área **Viajante** devem aparecer no rascunho.
+No painel de **Vendas**, clique em **Nova venda** para abrir um cadastro em branco. Confira **Data da venda** e **Consultor**. No campo **Selecione o item de venda**, escolha **Diária de hospedagem**. O PaxPro exibe os campos do hotel e a seção **Viajante**. A venda fica em rascunho até a confirmação em **Salvar venda**.
 
 ![Ação que abre uma venda do zero.](imagens/criar-venda-hospedagem/nova-venda.png)
 
@@ -85,7 +85,7 @@ Em modo **gravar**, clique em **Salvar venda**. O PaxPro avisa que salvar result
 
 ## 6. Reabrir e conferir o que ficou gravado
 
-Volte ao painel e abra **Buscar Venda**. Preencha **No. Venda**, clique em **Buscar Vendas** e confira o número no cartão. Abra **Editar**. Também é possível localizar a venda por **Reserva/Localizador**.
+Volte a **Vendas → Buscar Venda**. Em **No. Venda**, digite o número que o PaxPro atribuiu ao salvar. Clique em **Buscar Vendas** e confira o número no cartão. Nesse cartão, clique em **Editar** para reabrir a venda que acabou de gravar. Também é possível localizá-la por **Reserva/Localizador**.
 
 ![Cartão encontrado na busca pela venda fictícia.](imagens/criar-venda-hospedagem/venda-encontrada.png)
 
@@ -95,13 +95,13 @@ Compare os 12 campos: fornecedor, hotel, emissão, reserva, entrada, saída, di�
 
 ## Se a gravação ficar incerta
 
-Pesquise pelo localizador antes de tentar novamente. Uma falha na tela pode ocorrer depois de o PaxPro já ter gravado a venda.
+Se você já clicou em **Salvar venda** e não sabe se a gravação terminou, pesquise pelo localizador. Mesmo se a lista vier vazia, mantenha a criação em pausa. Confira os filtros e a mensagem de erro antes de qualquer nova tentativa. O PaxPro pode já ter gravado a venda.
 
 ```mermaid
 flowchart TD
   C{"Resultado da busca"}
-  C -->|Um compatível| D["Abrir e conferir os 12 campos"]
-  C -->|Vários ou divergentes| E["Identificar a venda com a agência"]
+  C -->|Um compatível| D["Clicar em Editar e conferir os 12 campos"]
+  C -->|Vários ou divergentes| E["Mostrar as vendas e pedir conferência"]
   C -->|Nenhum| F["Rever filtros e mensagem de erro"]
 ```
 
