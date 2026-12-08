@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from .paxpro import Revisao
 
 
+_FASES_CANCELAMENTO = ('remover_viajante', 'cancelar_item', 'salvar_final')
+
+
 @dataclass(frozen=True)
 class Pendencia:
     id: int
@@ -32,6 +35,7 @@ class Pendencia:
     etapa: str
     numero: str | None
     versao: int
+    fase: str | None = None
 
 
 def _texto(valor: str | None) -> str:
@@ -104,8 +108,16 @@ class Registro:
                 etapa TEXT NOT NULL CHECK (etapa IN ('iniciada', 'incerta', 'concluida')),
                 numero TEXT,
                 versao INTEGER NOT NULL DEFAULT 0,
+                fase TEXT CHECK (fase IN ('remover_viajante', 'cancelar_item', 'salvar_final')),
                 UNIQUE (chave, operacao, revisao)
             )''')
+            colunas = db.execute('PRAGMA table_info(intencoes)').fetchall()
+            if all(coluna['name'] != 'fase' for coluna in colunas):
+                db.execute('''ALTER TABLE intencoes ADD COLUMN fase TEXT
+                              CHECK (fase IN ('remover_viajante', 'cancelar_item', 'salvar_final'))''')
+                # Uma pendência antiga pode já ter enviado o salvamento final.
+                db.execute('''UPDATE intencoes SET fase = 'salvar_final', versao = versao + 1
+                              WHERE operacao = 'cancelar' AND etapa <> 'concluida' ''')
             db.execute('''CREATE UNIQUE INDEX IF NOT EXISTS intencoes_ativas
                           ON intencoes(chave, operacao) WHERE etapa <> 'concluida' ''')
 
@@ -190,6 +202,9 @@ class Registro:
 
     def reivindicar(self, pendencia: Pendencia) -> bool:
         """Reserva a retomada para um único processo. Releia a ficha antes de agir."""
+        return self._reivindicar(pendencia, somente_conferencia=False)
+
+    def _reivindicar(self, pendencia: Pendencia, *, somente_conferencia: bool) -> bool:
         chave = (pendencia.chave, pendencia.operacao)
         if chave in self._posses:
             return False
@@ -199,8 +214,9 @@ class Registro:
         try:
             with self._sessao(escrita=True) as db:
                 mudou = db.execute('''UPDATE intencoes SET versao = versao + 1
-                    WHERE id = ? AND chave = ? AND operacao = ? AND versao = ? AND etapa <> 'concluida' ''',
-                    (pendencia.id, *chave, pendencia.versao))
+                    WHERE id = ? AND chave = ? AND operacao = ? AND versao = ? AND etapa <> 'concluida'
+                    AND (? OR fase IS NOT 'salvar_final')''',
+                    (pendencia.id, *chave, pendencia.versao, somente_conferencia))
                 if mudou.rowcount == 0:
                     return False
             self._posses[chave] = (pendencia.id, trava)
@@ -208,6 +224,23 @@ class Registro:
         finally:
             if chave not in self._posses:
                 trava.close()
+
+    def marcar_fase(self, chave: str, fase: str) -> None:
+        """Persiste a próxima ação de cancelamento antes de executá-la e mantém a posse."""
+        if fase not in _FASES_CANCELAMENTO:
+            raise ValueError('Fase de cancelamento inválida.')
+        posse = self._posses.get((chave, 'cancelar'))
+        if posse is None:
+            raise ValueError('A fase exige uma reivindicação local do cancelamento.')
+        identificador, _ = posse
+        with self._sessao(escrita=True) as db:
+            anterior = db.execute('''SELECT fase FROM intencoes
+                                    WHERE id = ? AND etapa <> 'concluida' ''', (identificador,)).fetchone()
+            permitidas = (None, *_FASES_CANCELAMENTO[:_FASES_CANCELAMENTO.index(fase) + 1])
+            if anterior is None or anterior['fase'] == 'salvar_final' or anterior['fase'] not in permitidas:
+                raise ValueError('A fase de cancelamento não pode retroceder nem repetir o salvamento final.')
+            db.execute('''UPDATE intencoes SET fase = ?, etapa = 'iniciada', versao = versao + 1
+                          WHERE id = ?''', (fase, identificador))
 
     def anotar(self, chave: str, etapa: str, numero: str | None, *, operacao: str | None = None) -> None:
         """Marca uma gravação como incerta ou conferida e libera sua trava."""
@@ -231,7 +264,7 @@ class Registro:
 
     def reconciliar(self, pendencia: Pendencia, numero: str) -> bool:
         """Finaliza uma pendência após verificar a ficha sem reenviar a operação."""
-        if not self.reivindicar(pendencia):
+        if not self._reivindicar(pendencia, somente_conferencia=True):
             return False
         par = pendencia.chave, pendencia.operacao
         try:

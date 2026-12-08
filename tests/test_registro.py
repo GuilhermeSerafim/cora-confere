@@ -163,3 +163,92 @@ os._exit(23)
     assert pendencia.etapa == 'iniciada'
     assert reiniciado.reconciliar(pendencia, '127')
     assert reiniciado.pendentes() == []
+
+
+@pytest.mark.parametrize('fase', ['remover_viajante', 'cancelar_item', 'salvar_final'])
+def test_cancelamento_recupera_fase_apos_queda(tmp_path, fase):
+    import subprocess
+    import sys
+
+    caminho = tmp_path / 'journal.sqlite3'
+    filho = subprocess.run([sys.executable, '-c', '''
+import os
+import sys
+from paxpro_demo.registro import Registro, chave_operacao
+registro = Registro(sys.argv[1])
+chave = chave_operacao('Agência', '127')
+assert registro.iniciar(chave, 'cancelar', 'rev-1', referencia='127', digest='1' * 64)
+registro.marcar_fase(chave, sys.argv[2])
+os._exit(23)
+''', str(caminho), fase], timeout=15)
+    assert filho.returncode == 23
+    reiniciado = Registro(caminho)
+    [pendencia] = reiniciado.pendentes()
+    assert (pendencia.etapa, pendencia.fase, pendencia.numero) == ('iniciada', fase, '127')
+    if fase == 'salvar_final':
+        assert not reiniciado.reivindicar(pendencia)
+        assert not reiniciado.reivindicar(replace(pendencia, fase=None))
+        assert reiniciado.reconciliar(pendencia, '127')
+        assert reiniciado.ultima_concluida(pendencia.chave, 'cancelar').fase == 'salvar_final'
+    else:
+        assert reiniciado.reivindicar(pendencia)
+        reiniciado.anotar(pendencia.chave, 'incerta', None)
+        [incerta] = reiniciado.pendentes()
+        assert (incerta.etapa, incerta.fase, incerta.numero) == ('incerta', fase, '127')
+
+
+def test_fase_so_avanca_com_posse_atual_e_salvar_final_fica_persistido(tmp_path):
+    caminho = tmp_path / 'journal.sqlite3'
+    primeiro, segundo = Registro(caminho), Registro(caminho)
+    chave = chave_operacao('Agência', '127')
+    assert primeiro.iniciar(chave, 'cancelar', 'rev-1', referencia='127', digest=DIGEST)
+    [inicio] = segundo.pendentes()
+    assert inicio.fase is None
+    primeiro.marcar_fase(chave, 'remover_viajante')
+    [remocao] = segundo.pendentes()
+    assert remocao.fase == 'remover_viajante'
+    assert not segundo.reivindicar(remocao)
+    with pytest.raises(ValueError):
+        segundo.marcar_fase(chave, 'cancelar_item')
+
+    primeiro.anotar(chave, 'incerta', None)
+    assert not segundo.reivindicar(remocao)
+    [incerta] = segundo.pendentes()
+    assert segundo.reivindicar(incerta)
+    segundo.marcar_fase(chave, 'cancelar_item')
+    with pytest.raises(ValueError):
+        primeiro.marcar_fase(chave, 'salvar_final')
+    with pytest.raises(ValueError):
+        segundo.marcar_fase(chave, 'remover_viajante')
+    segundo.marcar_fase(chave, 'salvar_final')
+    with pytest.raises(ValueError):
+        segundo.marcar_fase(chave, 'salvar_final')
+    segundo.anotar(chave, 'incerta', None)
+    [salvamento] = primeiro.pendentes()
+    assert (salvamento.fase, salvamento.etapa) == ('salvar_final', 'incerta')
+    assert not primeiro.reivindicar(salvamento)
+    assert primeiro.reconciliar(salvamento, '127')
+
+
+def test_migracao_de_pendencia_antiga_de_cancelamento_e_somente_leitura(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    caminho = tmp_path / 'journal.sqlite3'
+    with closing(sqlite3.connect(caminho)) as db, db:
+        db.execute('''CREATE TABLE intencoes (
+            id INTEGER PRIMARY KEY, chave TEXT NOT NULL, operacao TEXT NOT NULL, revisao TEXT NOT NULL,
+            referencia TEXT NOT NULL, digest TEXT NOT NULL, etapa TEXT NOT NULL, numero TEXT,
+            versao INTEGER NOT NULL DEFAULT 0, UNIQUE (chave, operacao, revisao))''')
+        db.executemany('''INSERT INTO intencoes (chave, operacao, revisao, referencia, digest, etapa, numero)
+                          VALUES (?, ?, ?, ?, ?, ?, ?)''', [
+            (chave_operacao('Agência', '127'), 'cancelar', 'rev-1', '127', DIGEST, 'incerta', '127'),
+            (chave_operacao('Agência', 'AZUL-12'), 'criar', 'rev-2', 'AZUL-12', DIGEST, 'iniciada', None),
+        ])
+
+    registro = Registro(caminho)
+    cancelamento, criacao = registro.pendentes()
+    assert (cancelamento.fase, criacao.fase) == ('salvar_final', None)
+    assert not registro.reivindicar(cancelamento)
+    assert registro.reconciliar(cancelamento, '127')
+    assert registro.reconciliar(criacao, '128')
