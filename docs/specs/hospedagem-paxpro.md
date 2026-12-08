@@ -4,10 +4,12 @@
 
 **Rotina comercial:** lançamento de vendas no PaxPro. A demonstração usa hospedagem como exemplo. Os tipos de produto cobertos pelo piloto pago ainda dependem de acordo com a agência. [Condições comerciais apresentadas](#condições-comerciais-apresentadas)
 
-| Fluxo | Critério de aceite da demonstração | Evidência e verificação pendente |
+**Entrega da demonstração.** A pessoa que vai apresentar o produto instala e abre o aplicativo no seu próprio PC Windows. Ela conduz a criação e o cancelamento pela interface do aplicativo. O aplicativo executa os passos no PaxPro e devolve o resultado na tela. A execução deve funcionar sem condução pelo chat do Codex.
+
+| Fluxo | Teste do playbook na interface do PaxPro | Aceite pelo aplicativo instalado |
 | --- | --- | --- |
-| **DEMO-01 · Criar a venda com uma hospedagem** | A pessoa cola uma confirmação fictícia, confere os dados extraídos e aprova. Para uma reserva nova, a ferramenta grava a venda uma vez, reabre a ficha e mostra o número atribuído. | Agentes usando o SOP e Playwright criaram e reabriram as vendas 128 a 131. Os 12 campos de hospedagem e viajante e o valor coincidiram em cada ficha. Falta testar a sequência completa no aplicativo, desde a leitura do texto por IA até a aprovação e a conferência final. [Registro dos quatro testes](#testes-de-demo-01) · [ADR da extração](../adr/0001-extrair-confirmacao-com-ia.md) |
-| **DEMO-02 · Cancelar a mesma venda de teste** | Para uma hospedagem com um viajante e sem títulos financeiros, a busca pelo número volta a mostrar o mesmo cartão com **CANCELADA** após a gravação. | Na venda 127, criada anteriormente para o teste, esse resultado foi observado em 08/12/2026. Ela tinha valor zero. O caminho com títulos permanece em revisão. [Registro da execução](#teste-de-demo-02) · [Procedimento de cancelamento](../playbooks/cancelar-venda-de-teste/cancelar-venda-de-teste.md) |
+| **DEMO-01 · Criar a venda com uma hospedagem** | Os agentes criaram e reabriram as vendas 128 a 131 usando o SOP e Playwright. Os 12 campos e o valor conferiram em cada ficha. [Registro dos testes](#testes-de-demo-01) | **Pendente.** A pessoa cola uma confirmação fictícia de uma reserva nova, confere os dados extraídos por IA e aprova. O aplicativo grava uma única venda, reabre a ficha e mostra o número atribuído. [ADR da extração](../adr/0001-extrair-confirmacao-com-ia.md) |
+| **DEMO-02 · Cancelar a mesma venda de teste** | A busca pelo número da venda 127 retornou o cartão com **CANCELADA**. O cenário tinha uma hospedagem, um viajante e nenhum título financeiro. [Registro do teste](#teste-de-demo-02) | **Pendente.** Pelo aplicativo, a pessoa solicita o cancelamento da venda criada em DEMO-01. O aplicativo verifica os dois financeiros, executa o cancelamento no cenário sem títulos e exibe o resultado após reencontrar o mesmo número com o status **CANCELADA**. [Playbook](../playbooks/cancelar-venda-de-teste/cancelar-venda-de-teste.md) |
 
 **Busca inicial da demonstração.** Gil cola a confirmação. A ferramenta prepara a busca na conta da agência, remove eventuais filtros restritivos e consulta uma única vez pelo localizador. Se a consulta terminar com zero vendas, abre o rascunho de uma nova hospedagem. Se a consulta falhar, mantém o lançamento em pausa. Depois de salvar, busca pelo número atribuído para conferir a gravação. A demonstração de cancelamento usa essa mesma venda de teste.
 
@@ -17,7 +19,13 @@
 
 A planilha mensal fica fora da demonstração. A extração da confirmação por IA segue por implementar. A proposta apresentada na reunião para uma venda já existente está registrada após as evidências.
 
-## Evidências de execução no PaxPro
+## Evidência do produto instalado
+
+**Teste de ponta a ponta no PC de apresentação: pendente.** Para verificar a demonstração, instalar e abrir uma versão identificável do aplicativo, executar DEMO-01 e, na mesma execução, usar o número gerado em DEMO-02. Ao concluir, registrar a versão instalada, a data e o número da venda fictícia. Anexar uma captura ou gravação que permita conferir o resultado exibido pelo aplicativo e o estado correspondente no PaxPro. Se só a criação funcionar, registrar esse resultado em DEMO-01 e manter DEMO-02 pendente.
+
+O aceite da Gil é uma verificação posterior: ao assistir à demonstração, ela avalia se o fluxo resolve a rotina da agência.
+
+## Evidências de teste dos playbooks no PaxPro
 
 ### Testes de DEMO-01
 

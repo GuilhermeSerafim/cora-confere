@@ -1,6 +1,6 @@
 # Piloto de hospedagem no PaxPro
 
-A Gil Travel quer aproveitar os dados das confirmações de hospedagem recebidas por e-mail para reduzir o trabalho de lançamento no PaxPro. O projeto está na fase de especificação da demonstração: já exploramos a interface e ainda falta validar o fluxo completo com a agência.
+A Gil Travel quer aproveitar os dados das confirmações de hospedagem recebidas por e-mail para reduzir o trabalho de lançamento no PaxPro. Os playbooks de criação e cancelamento já foram exercitados no PaxPro. A demonstração será um aplicativo instalado no PC Windows de quem apresenta. A implementação e o teste de ponta a ponta desse aplicativo estão pendentes.
 
 - [Especificação e cenários de aceite](docs/specs/hospedagem-paxpro.md)
 - [Procedimento de criação de uma venda de hospedagem](docs/playbooks/criar-venda-hospedagem/criar-venda-hospedagem.md)
