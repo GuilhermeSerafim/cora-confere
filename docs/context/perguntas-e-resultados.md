@@ -1,6 +1,6 @@
 # Lançamento de vendas — perguntas e resultados
 
-**Revisão de 08/12/2026.** Gil relatou dificuldade para deixar os dados das vendas em dia para a reunião com Denise. A demonstração cobre uma parte desse trabalho: preencher os dados de hospedagem a partir de uma confirmação. Falta entender qual tarefa essa etapa elimina para a agência. A economia de tempo e de dinheiro ainda precisa ser medida. [Escopo da demonstração](../specs/hospedagem-paxpro.md)
+**Revisão de 08/12/2026.** Gil relatou dificuldade para deixar os dados das vendas em dia para a reunião com Denise. A demonstração cobre uma parte desse trabalho: preencher os dados de hospedagem a partir de uma confirmação. Falta entender qual tarefa essa etapa elimina para a agência. A economia de tempo e de dinheiro ainda precisa ser medida. [Escopo da demonstração](../specs/demonstracao-windows/aceite.md)
 
 ## O que já sabemos
 

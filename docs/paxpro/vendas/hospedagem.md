@@ -52,7 +52,7 @@ O item também apresenta **Acomodação**, **Categoria**, **Regime**, **Serviço
 - Preencher os dados recebidos, preservar as horas existentes quando a confirmação trouxer apenas datas e preservar **Reserva** quando o código estiver ausente. Reler **Check-in** e **Check-out** depois da interação e usar **Diária(s)** como conferência.
 - Antes de automatizar a criação de uma venda inteira, definir de onde vêm os dados do cabeçalho e confirmar quais são exigidos.
 
-[Especificação e cenários de aceite](../../specs/hospedagem-paxpro.md)
+[Especificação e cenários de aceite](../../specs/criar-venda-hospedagem/spec.md)
 
 ## Evidência e limites
 

@@ -55,4 +55,4 @@ Em **Vendas → Buscar Venda**, pesquise novamente por **No. Venda**. O cartão 
 
 Em 08/12/2026, a venda **127 — TESTE HOSPEDAGEM** tinha o localizador `TESTE-HOSP-0712-2304`, um viajante, uma hospedagem e R$ 0,00. Os dois financeiros estavam sem títulos. Após remover o viajante, cancelar o item e salvar, uma nova busca retornou um único cartão cinza com **CANCELADA**. Se essa mesma solicitação chegar outra vez, basta informar que a venda 127 já consta como cancelada.
 
-O procedimento cobre o registro no PaxPro. A aula descreve também um caminho com baixa e exclusão de títulos. Essa parte continua em revisão e não foi necessária na venda 127. [Minutagem da aula e evidência do cancelamento no SDD](../../specs/hospedagem-paxpro.md#teste-de-demo-02)
+O procedimento cobre o registro no PaxPro. A aula descreve também um caminho com baixa e exclusão de títulos. Essa parte continua em revisão e não foi necessária na venda 127. [Minutagem da aula e evidência do cancelamento no SDD](../../specs/cancelar-venda-de-teste/spec.md#teste-de-demo-02)

@@ -117,4 +117,4 @@ O viajante era **Teste Hospedagem**. A acomodação era **Double**, a categoria 
 
 Após **Salvar venda → Ok**, o PaxPro atribuiu o número **127**. A busca pelo localizador retornou um único cartão. A busca pelo número encontrou a mesma venda. Os 12 campos conferiram após a reabertura. O teste validou a operação na interface via Playwright. A extração do e-mail por IA e o aviso automático de dado ausente seguem por implementar.
 
-[Evidências dos testes de criação no SDD](../../specs/hospedagem-paxpro.md#testes-de-demo-01) · [Guia dos campos de hospedagem](../../paxpro/vendas/hospedagem.md)
+[Evidências dos testes de criação no SDD](../../specs/criar-venda-hospedagem/spec.md#testes-de-demo-01) · [Guia dos campos de hospedagem](../../paxpro/vendas/hospedagem.md)

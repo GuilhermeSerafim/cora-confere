@@ -2,7 +2,7 @@
 
 **Estado:** aceito em 04/12/2026 para a demonstração. Implementação e validação com Gil pendentes.
 
-**Aplicação na demo de 08/12/2026.** A escolha de usar IA para extrair dados da confirmação se aplica a **DEMO-01**. H01–H03 abaixo preservam o cenário apresentado na reunião, em que já havia um número de venda. Na demo atual, a busca inicial usa o localizador da reserva. O PaxPro atribui o número à nova venda ao gravá-la. Os testes de criação e de cancelamento verificaram a operação no PaxPro. A extração de texto por IA continua pendente de implementação. [Escopo e evidências de DEMO-01 e DEMO-02](../specs/hospedagem-paxpro.md#escopo-da-demonstração--08122026)
+**Aplicação na demo de 08/12/2026.** A escolha de usar IA para extrair dados da confirmação se aplica a **DEMO-01**. H01–H03 abaixo preservam o cenário apresentado na reunião, em que já havia um número de venda. Na demo atual, a busca inicial usa o localizador da reserva. O PaxPro atribui o número à nova venda ao gravá-la. Os testes de criação e de cancelamento verificaram a operação no PaxPro. A extração de texto por IA continua pendente de implementação. [DEMO-01 · Criação](../specs/criar-venda-hospedagem/spec.md) · [Aceite da demonstração no Windows](../specs/demonstracao-windows/aceite.md)
 
 ## Contexto
 
@@ -16,7 +16,7 @@ Um agente de IA também poderia escolher os cliques ao ler a tela. Isso facilita
 
 ## Decisão
 
-A demonstração usará IA para ler a confirmação. O modelo recebe o texto necessário e devolve os campos previstos em H01, sinalizando ausências. A automação usa o número da venda informado por Gil para localizar o registro em H02. Gil revisa os valores e decide o que salvar em H03. A escolha do modelo específico permanece aberta. [Requisitos e cenários da demo](../specs/hospedagem-paxpro.md)
+A demonstração usará IA para ler a confirmação. O modelo recebe o texto necessário e devolve os campos previstos em H01, sinalizando ausências. A automação usa o número da venda informado por Gil para localizar o registro em H02. Gil revisa os valores e decide o que salvar em H03. A escolha do modelo específico permanece aberta. [Proposta inicial e requisitos H01–H03](../context/proposta-inicial-paxpro.md#fluxo-proposto-para-uma-venda-existente)
 
 ## Consequências
 
