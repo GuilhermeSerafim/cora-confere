@@ -48,6 +48,7 @@ class Confirmacao(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     itens: list[Hospedagem] = Field(default_factory=list)
+    outros_produtos: list[str] = Field(default_factory=list)
     comprador: Pessoa | None = None
     fontes: dict[str, str] = Field(default_factory=dict, exclude=True)
 
@@ -76,3 +77,29 @@ class Resposta(BaseModel):
         if (self.tipo == "candidata") != bool(self.candidata and self.candidata.strip()):
             raise ValueError("A seleção precisa indicar qual é a candidata.")
         return self
+
+
+class Recibo(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    conta: str
+    numero: str
+    titulo: str
+    localizador: str
+    hospede: str
+    hotel: str
+    entrada: date
+    saida: date
+    posicao_item: str
+    id_viajante: str | None
+    id_contato: str | None
+    digest: str
+
+
+class Turno(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    mensagem: str
+    pergunta: str = ""
+    revisao: str
+    recibo: Recibo | None = None

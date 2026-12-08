@@ -147,3 +147,93 @@ def test_hotel_expirado_tenta_prefixo_uma_vez(pagina_teste, modo, expirar_prefix
         assert revisao.ambiguidades["hotel"] == ["Hotel Um", "Hotel Um"]
     pax.descartar()
     assert pagina_teste.evaluate("window.gravacoes") == 0
+
+
+@pytest.mark.parametrize("aviso", ["direto", "fechamento", "desconhecido"])
+def test_salvar_uma_vez_so_confirma_aviso_reconhecido(pagina_teste, aviso):
+    p = pagina_teste
+    pax = preparar_pagina(p, "normal")
+    r = pax.preparar(confirmacao())
+    pax.conferir_rascunho(r)
+    p.evaluate("""modo => {
+      const salvar = document.querySelector('#salvar');
+      const caixa = document.createElement('div');
+      caixa.hidden = true;
+      caixa.innerHTML = '<div></div><button>OK</button>';
+      document.body.append(caixa);
+      const texto = caixa.firstElementChild;
+      const sucesso = 'Venda salva com sucesso.';
+      let confirma = 0;
+      salvar.onclick = () => {
+        sessionStorage.setItem('gravacoes', window.gravacoes + 1);
+        caixa.hidden = false;
+        texto.textContent = modo === 'direto' ? sucesso : modo === 'fechamento'
+          ? 'Salvar esta venda resultará no seu fechamento. Deseja continuar?' : 'Remover este viajante?';
+      };
+      caixa.querySelector('button').onclick = () => {
+        document.body.dataset.confirmacoes = ++confirma;
+        if (texto.textContent === sucesso) {
+          caixa.hidden = true;
+          history.replaceState(null, '', '/sale?n=321');
+        } else { texto.textContent = sucesso; }
+      };
+    }""", aviso)
+    pax.timeout = 600
+    if aviso == "desconhecido":
+        with pytest.raises(PaxProErro):
+            pax.salvar()
+        assert p.locator("body").get_attribute("data-confirmacoes") is None
+    else:
+        assert pax.salvar() == "321"
+        assert p.locator("body").get_attribute("data-confirmacoes") == ("1" if aviso == "direto" else "2")
+    with pytest.raises(PaxProErro):
+        pax.salvar()
+    assert p.evaluate("window.gravacoes") == 1
+
+
+@pytest.mark.parametrize("mudar", ["valor", "substituir", "conta"])
+def test_bloqueia_alteracao_visivel_entre_revisao_e_clique(pagina_teste, mudar):
+    p = pagina_teste
+    pax = preparar_pagina(p, "normal")
+    revisao = pax.preparar(confirmacao())
+    pax.conferir_rascunho(revisao)
+    if mudar == "valor":
+        p.locator('[name="sellAdditionalTax"]').fill("2,00")
+    elif mudar == "substituir":
+        p.locator("#sale-name").evaluate("el => el.replaceWith(el.cloneNode(true))")
+    else:
+        p.locator(".px-agency-name").evaluate("el => el.textContent = 'Outra agência'")
+    with pytest.raises(PaxProErro):
+        pax.salvar()
+    assert p.evaluate("window.gravacoes") == 0
+
+
+
+def test_edicao_manual_noutro_campo_invalida_rascunho(pagina_teste):
+    p = pagina_teste
+    pax = preparar_pagina(p, "normal")
+    r = pax.preparar(confirmacao())
+    # Um horário opcional ou serviço extra também muda o que o PaxPro vai gravar.
+    p.locator("article.new-sale-item").evaluate("""el => {
+        const hora = document.createElement('input');
+        hora.name = 'startTime';
+        el.append(hora);
+    }""")
+    p.locator('[name=startTime]').fill("18:00")
+    with pytest.raises(PaxProErro):
+        pax.conferir_rascunho(r)
+    assert p.evaluate("window.gravacoes") == 0
+
+
+
+def test_numero_da_ficha_retido_quando_confirmacao_final_falha(pagina_teste):
+    p = pagina_teste
+    pax = preparar_pagina(p, "normal")
+    pax.conferir_rascunho(pax.preparar(confirmacao()))
+    p.locator("#salvar").evaluate("""b => b.onclick = () => {
+        sessionStorage.setItem("gravacoes", window.gravacoes + 1);
+        history.replaceState(null, '', '/sale?n=432');
+    }""")
+    pax.timeout = 500
+    assert pax.salvar() == "432"
+    assert p.evaluate("window.gravacoes") == 1

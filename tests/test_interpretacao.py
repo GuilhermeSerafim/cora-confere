@@ -266,3 +266,38 @@ def test_correcao_incompleta_do_viajante_pede_nome_completo(cliente_ia):
     with pytest.raises(ErroInterpretacao, match="nome completo"):
         aplicar_correcao(original, resposta)
     assert original.itens[0].viajantes[0].sobrenome == "Silva"
+
+
+def test_pedido_no_meio_de_email_nao_e_aprovacao(cliente_ia):
+    cliente, _ = cliente_ia(resposta_api("aprovacao"))
+    resposta = Interpretador(cliente, "teste").interpretar_resposta(
+        "Assunto: reserva R-123. Pode lançar. Hotel Jardim, 10 a 13/01.", "Posso lançar assim?",
+    )
+    assert resposta.tipo == "duvida"
+
+
+def test_documento_misto_bloqueia_criacao(cliente_ia, tmp_path):
+    from paxpro_demo.criacao import Criacao
+    from paxpro_demo.registro import Registro
+
+    dados = confirmacao_api()
+    dados["outros_produtos"] = [campo("passagem", "Inclui passagem aérea")]
+    texto = "R-123 Hotel Jardim Ana 10 a 13/01/2027 R$ 840,00. Inclui passagem aérea."
+    lote = extrair(cliente_ia, dados, texto)
+    assert lote.outros_produtos == ["Inclui passagem aérea"]
+    registro = Registro(tmp_path / "registro.db")
+    try:
+        turno = Criacao(type("Agencia", (), {"conta": "Demo"})(), registro).iniciar(lote)
+        assert "um viajante" in turno.mensagem.lower() and not turno.recibo
+    finally:
+        registro.fechar()
+
+
+
+@pytest.mark.parametrize(("resposta", "pergunta"), [
+    ("Pode cancelar.", "Posso lançar assim?"),
+    ("Sim, pode gravar.", "Posso cancelar essa venda de teste no PaxPro?"),
+])
+def test_aprovacao_com_verbo_de_outra_operacao(cliente_ia, resposta, pergunta):
+    cliente, _ = cliente_ia(resposta_api("aprovacao"))
+    assert Interpretador(cliente, "teste").interpretar_resposta(resposta, pergunta).tipo == "duvida"

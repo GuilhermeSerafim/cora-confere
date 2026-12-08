@@ -1,5 +1,6 @@
 """Operações na interface de Vendas. A sessão pertence ao trabalhador que a abriu."""
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 import re
@@ -103,6 +104,9 @@ class PaxPro:
         self._driver = None
         self._browser = None
         self._rascunho = False
+        self._campo_titulo = None
+        self._aprovada: Revisao | None = None
+        self._reabrir = None
         pagina.set_default_timeout(timeout)
 
     @classmethod
@@ -120,6 +124,7 @@ class PaxPro:
             pagina.locator("button#login").click()
             sessao.conferir_conta()
             sessao._driver, sessao._browser = driver, browser
+            sessao._reabrir = lambda: cls.abrir(conta, login, senha)
             return sessao
         except Exception:
             driver.stop()
@@ -132,6 +137,19 @@ class PaxPro:
             finally:
                 self._driver.stop()
                 self._browser = None
+
+    def restaurar(self) -> None:
+        """Abre nova sessão autenticada na mesma conta após perda da janela ou do login."""
+        if self._reabrir is None:
+            raise PaxProErro("Não há sessão configurada para reabrir.")
+        try:
+            self.fechar()
+        except BrowserError:
+            pass
+        nova = self._reabrir()
+        self.pagina, self._driver, self._browser = nova.pagina, nova._driver, nova._browser
+        self._rascunho = False
+        self._campo_titulo = self._aprovada = None
 
     def conferir_conta(self) -> None:
         atual = urlsplit(self.pagina.url)
@@ -302,7 +320,7 @@ class PaxPro:
         dia.get_by_role("link", name=str(data.day), exact=True).click()
 
     def preparar(self, dados: Confirmacao) -> Revisao:
-        if len(dados.itens) != 1 or len(dados.itens[0].viajantes) != 1:
+        if dados.outros_produtos or len(dados.itens) != 1 or len(dados.itens[0].viajantes) != 1:
             raise PaxProErro("A demonstração exige uma hospedagem e um viajante.")
         h = dados.itens[0]
         if not h.localizador:
@@ -400,6 +418,20 @@ class PaxPro:
                 pendencias.append("comprador")
         if revisao.titulo != titulo:
             pendencias.append("titulo")
+        self._campo_titulo = p.locator("#sale-name").element_handle()
+        # A ficha visível pode receber mudanças fora dos campos do resumo (horas, serviços).
+        # Vincule a revisão ao elemento original e invalide-a a cada edição do formulário.
+        self._campo_titulo.evaluate("""el => {
+            el.edicaoDepoisDaRevisao = false;
+            const alterado = e => {
+                if (e.target.matches('input, select, textarea, [contenteditable]')) {
+                    el.edicaoDepoisDaRevisao = true;
+                }
+            };
+            document.addEventListener('input', alterado, true);
+            document.addEventListener('change', alterado, true);
+        }""")
+        self._aprovada = None
         return revisao
 
     def _contato(self, item):
@@ -457,3 +489,60 @@ class PaxPro:
         self.pagina.wait_for_url(lambda url: urlsplit(url).path.rstrip("/") == "/sale/home")
         self.conferir_conta()
         self._rascunho = False
+
+    def conferir_rascunho(self, anterior: Revisao) -> None:
+        """Confere a mesma ficha em branco, a agência e os valores visíveis antes de gravar."""
+        self._aprovada = None
+        if (not self._rascunho or self.pagina.url != self.origem + "/sale" or self._campo_titulo is None
+                or not self._campo_titulo.evaluate("el => el.isConnected && !el.edicaoDepoisDaRevisao && el === document.querySelector('#sale-name')")):
+            raise PaxProErro("A janela do rascunho foi fechada ou substituída.")
+        self.conferir_conta()
+        atual, _ = self._reler(self._item(), [], {})
+        if (anterior.pendencias or anterior.ambiguidades or not anterior.titulo.startswith("TESTE ")
+                or atual != replace(anterior, comprador_apos_gravar=None)):
+            raise PaxProErro("Os dados do rascunho mudaram desde a revisão.")
+        self._aprovada = deepcopy(anterior)
+
+    def _numero_na_ficha(self) -> str | None:
+        url = urlsplit(self.pagina.url)
+        numeros = parse_qs(url.query).get("n", [])
+        if (f"{url.scheme}://{url.netloc}" == self.origem and url.path == "/sale"
+                and len(numeros) == 1 and re.fullmatch(r"[0-9]+", numeros[0])):
+            return numeros[0]
+        return None
+
+    def _confirmar_aviso(self, mensagem: Locator):
+        # Nos snapshots, o texto e OK ficam no mesmo contêiner. Nunca confirme outra caixa.
+        mensagem.wait_for(timeout=self.timeout)
+        caixa = mensagem.locator("xpath=..")
+        caixa.get_by_role("button", name=re.compile(r"^ok$", re.I)).click(timeout=self.timeout)
+
+    def _aguardar_salvamento(self) -> str | None:
+        fechamento = self.pagina.get_by_text(
+            "Salvar esta venda resultará no seu fechamento. Deseja continuar?", exact=True,
+        )
+        sucesso = self.pagina.get_by_text("Venda salva com sucesso.", exact=True)
+        numero = None
+        try:
+            fechamento.or_(sucesso).filter(visible=True).wait_for(timeout=self.timeout)
+            if fechamento.is_visible():
+                self._confirmar_aviso(fechamento)
+            sucesso.wait_for(timeout=self.timeout)
+            numero = self._numero_na_ficha()
+            self._confirmar_aviso(sucesso)
+            return numero or self._numero_na_ficha()
+        except BrowserError:
+            numero = numero or self._numero_na_ficha()
+            if numero:
+                return numero
+            raise PaxProErro("Resposta de salvamento inconclusiva.") from None
+
+    def salvar(self) -> str | None:
+        """Envia uma vez o rascunho conferido. O resultado exige reabertura independente."""
+        if self._aprovada is None:
+            raise PaxProErro("O rascunho exige revisão antes de salvar.")
+        self.conferir_rascunho(self._aprovada)
+        self._aprovada = self._campo_titulo = None
+        self._rascunho = False
+        self.pagina.get_by_role("button", name=re.compile("^Salvar venda$", re.I)).click()
+        return self._aguardar_salvamento()
