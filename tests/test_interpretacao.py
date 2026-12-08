@@ -116,6 +116,39 @@ def test_componentes_financeiros_explicitamente_zerados(cliente_ia, zero):
     assert extrair(cliente_ia, confirmacao_api(), texto).itens[0].tarifa_centavos == 84000
 
 
+@pytest.mark.parametrize("precos,noites,total", [
+    ("3 diárias de R$ 280. Total da hospedagem: R$ 840. Informações adicionais: check-in às 14h.", 3, "R$ 840"),
+    ("Duas diárias a R$ 420,00 cada. Valor total da estadia: R$ 840,00.", 2, "R$ 840,00"),
+    ("Diária: 280 reais. Total: 840 reais.", 3, "840 reais"),
+    ("Total R$840,00 (R$280,00 por noite).", 3, "R$840,00"),
+    ("Informações adicionais: check-in às 14h. Total da hospedagem: R$840.", 3, "R$840"),
+])
+def test_diarias_e_total_explicito(cliente_ia, precos, noites, total):
+    dados = confirmacao_api()
+    periodo = f"10 a {10 + noites}/01/2027"
+    dados["itens"][0].update(entrada=campo("2027-01-10", periodo),
+                             saida=campo(f"2027-01-{10 + noites}", periodo), tarifa_brl=campo(total))
+    doc = extrair(cliente_ia, dados, f"R-123 Hotel Jardim Ana {periodo}. {precos}")
+    assert doc.itens[0].tarifa_centavos == 84000
+
+
+@pytest.mark.parametrize("precos,extraido", [
+    ("3 diárias de R$ 280", "R$ 280"),
+    ("3 diárias de R$ 280. Total: R$ 900.", "R$ 900"),
+    ("Duas diárias de R$ 420,00. Total R$ 840,00.", "R$ 840,00"),  # datas de três noites
+    ("3 diárias de R$ 280. Total R$ 840. Kit: 30 reais.", "R$ 840"),
+    ("3 diárias de R$ 280. Total R$ 840. Kit: R$ 840.", "R$ 840"),
+    ("Hospedagem: R$840. Taxa da prefeitura a pagar no hotel: R$30.", "R$840"),
+    ("3 diárias de R$280. Total R$840. Taxa municipal a definir.", "R$840"),
+    ("Total R$ 840. Adicional a combinar.", "R$ 840"),
+])
+def test_diarias_ou_componentes_pendentes_bloqueiam(cliente_ia, precos, extraido):
+    dados = confirmacao_api()
+    dados["itens"][0]["tarifa_brl"] = campo(extraido)
+    with pytest.raises(ErroInterpretacao):
+        extrair(cliente_ia, dados, f"R-123 Hotel Jardim Ana 10 a 13/01/2027. {precos}")
+
+
 def test_componente_financeiro_identificado_pelo_modelo_bloqueia(cliente_ia):
     dados = confirmacao_api()
     dados["componentes_financeiros"] = [campo("Suplemento sujeito à confirmação")]

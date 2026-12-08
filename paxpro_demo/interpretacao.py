@@ -35,10 +35,13 @@ mês ou ano forem compartilhados.
 Em tarifa_brl use o valor total para o período, em BRL, reproduzindo literalmente
 o montante e a moeda quando constar. Cite ambos em fonte. Não converta moeda nem
 calcule totais a partir de diárias. Zero precisa estar expresso no texto.
+Se o texto trouxer preço por diária e total expresso da estadia, extraia o
+total expresso. O preço por diária é a discriminação da própria hospedagem.
 Em componentes_financeiros cite cada cobrança, abatimento, percentual ou outro
 componente além da tarifa da estadia, inclusive valores inclusos, indefinidos ou
 cobrados à parte. Use a cláusula literal completa em fonte. Omita componentes
-expressamente zerados ou declarados inexistentes.
+expressamente zerados ou declarados inexistentes. Uma observação de check-in
+sob “Informações adicionais” e o preço unitário das diárias não são cobranças extras.
 """
 
 _INSTRUCOES_RESPOSTA = """\
@@ -277,27 +280,65 @@ _DECLARACAO_ZERO = re.compile(
     rf"(?:\bsem\s+{_LISTA_COMPONENTES}|{_LISTA_COMPONENTES}\s*[:=]?\s*(?:{_ZERO}|zero|isent[oa]s?))"
     r"(?=[ \t]*(?:$|[;|\n]|\.(?!\d)|,\s*(?!\d)))", re.I,
 )
-_MONTANTE = re.compile(r"(?:R\$|\bBRL)\s*(\d+(?:\.\d{3})*(?:,\d{1,2})?)\b", re.I)
+_ROTULO_NEUTRO = re.compile(r"\b(?:informaç(?:ão adicional|ões adicionais)|observaç(?:ão adicional|ões adicionais))\b", re.I)
+_MONTANTE = re.compile(
+    r"(?<![\w\d])(?P<prefixo>(?:R\$|BRL)\s*)?(?P<valor>\d+(?:\.\d{3})*(?:,\d{1,2})?)"
+    r"(?P<sufixo>\s*(?:reais|real|BRL)\b)?(?!\w|[,.]\d)", re.I,
+)
+_DIARIA_ANTES = re.compile(r"\b(?:di[áa]rias?|noites?)\s*(?:(?:a|de|por)\s+)?[:=]?\s*$", re.I)
+_DIARIA_DEPOIS = re.compile(r"^\s*(?:por\s+|/\s*)(?:di[áa]ria|noite)\b", re.I)
+_TOTAL_ANTES = re.compile(
+    r"\btotal(?:\s+(?:da|de|do|para\s+[oa])\s+(?:hospedagem|estadia|reserva|per[ií]odo))?\s*[:=]?\s*$", re.I,
+)
+_NOITES = re.compile(r"\b(\d+|uma|duas|tr[eê]s)\s+(?:di[áa]rias?|noites?)\b", re.I)
+_QUANTIDADES = {"uma": 1, "duas": 2, "tres": 3, "três": 3}
 _LIMITE_FINANCEIRO = ("Esta demonstração aceita somente a tarifa total da estadia, sem taxas, descontos "
                       "ou outros componentes financeiros adicionais ou indefinidos.")
+
+
+def _conferir_precos(texto: str, item: Hospedagem) -> None:
+    quantidades = {int(q) if q.isdecimal() else _QUANTIDADES[q] for q in _NOITES.findall(texto.casefold())}
+    if item.entrada and item.saida:
+        quantidades.add((item.saida - item.entrada).days)
+    diarias, totais, sem_rotulo = [], [], []
+    for montante in _MONTANTE.finditer(texto):
+        antes, depois = texto[:montante.start()], texto[montante.end():]
+        if _DIARIA_ANTES.search(antes) or _DIARIA_DEPOIS.match(depois):
+            precos = diarias
+        elif _TOTAL_ANTES.search(antes):
+            precos = totais
+        elif montante["prefixo"] or montante["sufixo"]:
+            precos = sem_rotulo
+        else:
+            continue
+        reais, _, fracao = montante["valor"].replace(".", "").partition(",")
+        precos.append(int(reais) * 100 + int(fracao.ljust(2, "0")))
+    if diarias:
+        if not totais or item.tarifa_centavos is None:
+            raise ErroInterpretacao("Informe a tarifa total da estadia expressamente indicada na confirmação.")
+        if len(quantidades) != 1:
+            raise ErroInterpretacao("Confira a quantidade de diárias e as datas da hospedagem.")
+        noites, = quantidades
+        if any(preco * noites != item.tarifa_centavos for preco in diarias):
+            raise ErroInterpretacao("O preço por diária, o número de noites e a tarifa total da estadia precisam conferir.")
+    if len(sem_rotulo) > (0 if totais or diarias else 1):
+        raise ErroInterpretacao(_LIMITE_FINANCEIRO)
+    if item.tarifa_centavos is not None and any(v != item.tarifa_centavos for v in totais + sem_rotulo):
+        raise ErroInterpretacao(_LIMITE_FINANCEIRO)
 
 
 def _conferir_componentes(texto: str, extraida: _ConfirmacaoExtraida, itens: list[Hospedagem]) -> None:
     for componente in extraida.componentes_financeiros:
         _validar_fonte(componente.fonte, texto)
         _validar_fonte(componente.valor, componente.fonte)
-        if _DECLARACAO_ZERO.sub("", componente.fonte).strip(" .;"):
-            raise ErroInterpretacao(_LIMITE_FINANCEIRO)
-    restante = _DECLARACAO_ZERO.sub("", texto)
-    if re.search(rf"\b{_COMPONENTE}\b", restante, re.I):
-        raise ErroInterpretacao(_LIMITE_FINANCEIRO)
-    # Um segundo montante sem papel identificado também não pode desaparecer do resumo.
-    if len(itens) == 1 and itens[0].tarifa_centavos is not None:
-        for montante in _MONTANTE.finditer(restante):
-            reais, _, fracao = montante[1].replace(".", "").partition(",")
-            centavos = int(reais) * 100 + int(fracao.ljust(2, "0"))
-            if centavos != itens[0].tarifa_centavos:
-                raise ErroInterpretacao(_LIMITE_FINANCEIRO)
+        if _ROTULO_NEUTRO.sub("", _DECLARACAO_ZERO.sub("", componente.fonte)).strip(" .;:"):
+            raise ErroInterpretacao(f"A confirmação indica “{componente.valor}”. {_LIMITE_FINANCEIRO}")
+    restante = _ROTULO_NEUTRO.sub("", _DECLARACAO_ZERO.sub("", texto))
+    rotulo = re.search(rf"\b{_COMPONENTE}\b", restante, re.I)
+    if rotulo:
+        raise ErroInterpretacao(f"A confirmação menciona “{rotulo[0]}” sem indicar valor zero. {_LIMITE_FINANCEIRO}")
+    if len(itens) == 1:
+        _conferir_precos(restante, itens[0])
 
 
 def _alteracao(extraida: _AlteracaoExtraida, texto: str) -> Alteracao:

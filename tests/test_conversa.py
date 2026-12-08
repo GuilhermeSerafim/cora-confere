@@ -151,6 +151,15 @@ def test_conversa_recusa_financeiro_adicional_antes_de_propor_gravacao(ambiente)
     assert pax.gravacoes == 0
 
 
+def test_conversa_diarias_e_total_permite_revisao(ambiente):
+    chat, pax, _, _ = ambiente
+    email = EMAIL.replace("R$ 840,00", "3 diárias de R$ 280. Total da hospedagem: R$ 840,00. "
+                          "Informações adicionais: check-in às 14h.")
+    revisao = chat.enviar(email, chat.iniciar().revisao)
+    assert "Tarifa total da estadia: R$ 840,00" in revisao.mensagem and revisao.pergunta
+    assert pax.gravacoes == 0
+
+
 def test_retomada_apos_perda_de_sessao_invalida_aprovacao(ambiente):
     chat, pax, _, _ = ambiente
     atual = chat.enviar(EMAIL, chat.iniciar().revisao)
