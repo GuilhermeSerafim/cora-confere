@@ -2,6 +2,8 @@
 
 **Estado:** aceito em 04/12/2026 para a demonstração. Implementação e validação com Gil pendentes.
 
+**Aplicação na demo de 08/12/2026.** A escolha de usar IA para extrair dados da confirmação se aplica a **DEMO-01**. H01–H03 abaixo preservam o cenário apresentado na reunião, em que já havia um número de venda. Na demo atual, a busca inicial usa o localizador da reserva. O PaxPro atribui o número à nova venda ao gravá-la. Os testes de criação e de cancelamento verificaram a operação no PaxPro. A extração de texto por IA continua pendente de implementação. [Escopo e evidências de DEMO-01 e DEMO-02](../specs/hospedagem-paxpro.md#escopo-da-demonstração--08122026)
+
 ## Contexto
 
 Gil quer aproveitar os dados de uma confirmação de hospedagem para preencher uma venda existente. A proposta discutida na reunião prevê a leitura do texto, o preenchimento dos campos e a revisão por Gil. O formato usado pelo fornecedor ainda precisa ser observado. [Reunião, 13:57–15:17 e 17:11–17:30](../context/perguntas-e-resultados.md#o-que-já-sabemos)
