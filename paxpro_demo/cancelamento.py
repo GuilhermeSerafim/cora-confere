@@ -25,6 +25,8 @@ def _conferir_item(e: EstadoItem, alvo: str, digest: str, fase: str | None) -> R
         raise PaxProErro("O estado do produto diverge da etapa registrada.")
     if e.desabilitado and not fase:
         raise PaxProErro("O viajante já estava desabilitado antes da remoção aprovada.")
+    if fase == "cancelar_item" and not e.desabilitado:
+        raise PaxProErro("O viajante voltou a ficar habilitado após a etapa de remoção.")
     if not e.desabilitado and e.recibo.digest != digest:
         raise PaxProErro("Os dados da venda divergem do recibo.")
     return e.recibo.model_copy(update={"digest": digest})

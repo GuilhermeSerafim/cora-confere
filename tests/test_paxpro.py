@@ -10,6 +10,14 @@ from playwright.sync_api import sync_playwright
 from paxpro_demo.paxpro import PaxPro, PaxProErro
 
 
+def dados_financeiros():
+    return {"number": 999, "name": "TESTE PRESENTE", "totalLiquidValue": 840, "installmentPayment": [],
+            "commissionInstallmentPayment": [], "franchisePackageProviderInstallmentPayment": [],
+            "royaltiesInstallmentPayment": [], "directFranchiseProviderPaymentInstallments": [],
+            "itens": [{"booking": "TESTE-PRESENTE", "totalProvider": 840,
+                       "providerInstallments": [], "directProviderPaymentInstallments": []}]}
+
+
 @pytest.fixture
 def pagina_teste():
     with sync_playwright() as driver:
@@ -17,6 +25,7 @@ def pagina_teste():
         page = browser.new_page()
         conteudo = Path(__file__).with_name("fixtures").joinpath("paxpro.html").read_text(encoding="utf-8-sig")
         page.route("https://fixture.test/**", lambda rota: rota.fulfill(body=conteudo, content_type="text/html"))
+        page.route("**/api/sale/999", lambda rota: rota.fulfill(json=dados_financeiros()))
         page.goto("https://fixture.test/sale/home/")
         yield page
         browser.close()
@@ -304,3 +313,87 @@ def test_icone_sozinho_nao_comprova_cartao_cancelado(pagina_teste):
     pax = preparar_pagina(pagina_teste, "somente-icone")
     with pytest.raises(PaxProErro, match="status"):
         pax.cartao("999")
+
+def test_r1_cancelada_fora_do_indicador_preserva_status_ativo(pagina_teste):
+    pax = preparar_pagina(pagina_teste, "outra-etiqueta")
+    assert pax.cartao("999").status == "Vendas abertas"
+
+
+@pytest.mark.parametrize("modo", ["texto-topo", "texto-container"])
+def test_r1_texto_direto_na_regiao_de_titulos_do_fornecedor(pagina_teste, modo):
+    pax = preparar_pagina(pagina_teste, modo)
+    pax.abrir_item_cancelamento(pax.cartao("999"))
+    assert not pax.financeiros("999").fornecedor.vazio
+
+
+@pytest.mark.parametrize("quando", ["callback", "espera"])
+def test_r1_aviso_financeiro_reconfere_alvo_no_clique(pagina_teste, quando):
+    pax = preparar_pagina(pagina_teste, "aviso-financeiro")
+    pax.abrir_item_cancelamento(pax.cartao("999"))
+    def marcar():
+        pagina_teste.evaluate("""quando=>{
+            const b=document.querySelector('main button');
+            const trocar=()=>{history.replaceState(null,'','/sale/provider?n=998');b.disabled=false};
+            if(quando==='callback')trocar();
+            else { b.disabled=true;setTimeout(trocar,350); }
+        }""", quando)
+    assert not pax.financeiros("999", antes_de_confirmar=marcar).fornecedor.vazio
+    assert pagina_teste.evaluate("window.gravacoes") == 0
+
+
+@pytest.mark.parametrize("lado", ["cliente", "fornecedor"])
+def test_r1_resposta_com_parcela_antes_da_renderizacao(pagina_teste, lado):
+    pax = preparar_pagina(pagina_teste, "atrasada-" + lado)
+    dados = dados_financeiros()
+    dados["totalLiquidValue"] = 0
+    dados["itens"][0]["totalProvider"] = 0
+    if lado == "fornecedor":
+        dados["totalLiquidValue"] = 840  # O painel do cliente já foi renderizado.
+    parcelas = dados["installmentPayment"] if lado == "cliente" else dados["itens"][0]["providerInstallments"]
+    parcelas.append({"price": 0})
+    pagina_teste.route("**/api/sale/999", lambda r: r.fulfill(json=dados))
+    pax.abrir_item_cancelamento(pax.cartao("999"))
+    assert not getattr(pax.financeiros("999"), lado).vazio
+
+
+@pytest.mark.parametrize("lado", ["cliente", "fornecedor"])
+def test_r1_resposta_vazia_sem_aplicacao_no_painel_zerado(pagina_teste, lado):
+    pax = preparar_pagina(pagina_teste, "sem-render-" + lado)
+    dados = dados_financeiros()
+    if lado == "cliente":
+        dados["totalLiquidValue"] = 0
+    else:
+        dados["itens"][0]["totalProvider"] = 0
+    pagina_teste.route("**/api/sale/999", lambda r: r.fulfill(json=dados))
+    pax.abrir_item_cancelamento(pax.cartao("999"))
+    assert not getattr(pax.financeiros("999"), lado).vazio
+
+
+@pytest.mark.parametrize("alteracao", ["numero", "colecao", "total"])
+def test_r1_resposta_financeira_exige_identidade_colecoes_e_total_renderizado(pagina_teste, alteracao):
+    pax = preparar_pagina(pagina_teste, "normal")
+    dados = dados_financeiros()
+    if alteracao == "numero":
+        dados["number"] = 998
+    elif alteracao == "colecao":
+        del dados["installmentPayment"]
+    else:
+        dados["totalLiquidValue"] = 999
+    pagina_teste.route("**/api/sale/999", lambda r: r.fulfill(json=dados))
+    pax.abrir_item_cancelamento(pax.cartao("999"))
+    assert not pax.financeiros("999").cliente.vazio
+
+def test_r1_venda_zero_renderizada_sem_parcelas_continua_elegivel(pagina_teste):
+    pax = preparar_pagina(pagina_teste, "venda-zero")
+    dados = dados_financeiros()
+    dados["totalLiquidValue"] = dados["itens"][0]["totalProvider"] = 0
+    pagina_teste.route("**/api/sale/999", lambda r: r.fulfill(json=dados))
+    pax.abrir_item_cancelamento(pax.cartao("999"))
+    fin = pax.financeiros("999")
+    assert fin.cliente.vazio and fin.fornecedor.vazio
+
+def test_r1_aguarda_total_que_a_pagina_ainda_esta_aplicando(pagina_teste):
+    pax = preparar_pagina(pagina_teste, "total-posterior-cliente")
+    pax.abrir_item_cancelamento(pax.cartao("999"))
+    fin = pax.financeiros("999")
+    assert fin.cliente.vazio and fin.fornecedor.vazio

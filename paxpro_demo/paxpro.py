@@ -23,6 +23,18 @@ DATAS = {"emissao": "emissionDate", "entrada": "startDate", "saida": "endDate"}
 CARTOES = ".cards-container .panel.card"
 FIM = "button.see-more-new-sales:disabled"
 CARREGANDO = "div.loading-spinner-container"
+OBSERVAR_RESUMO = """(() => {
+    const seletores = {'/sale/finalize': '.payment-panel .sale-liquid-total',
+                       '/sale/provider': '.provider-panel .payment-summary .payment-total-price'};
+    const seletor = seletores[location.pathname];
+    if (!seletor || window.__renderFinanceiro) return;
+    const render = window.__renderFinanceiro = new WeakMap();
+    new MutationObserver(mudancas => {
+        const campo = document.querySelector(seletor);
+        if (campo && mudancas.some(m => campo.contains(m.target) ||
+                [...m.addedNodes].some(n => n.contains(campo)))) render.set(campo, performance.now());
+    }).observe(document, {subtree:true, childList:true, characterData:true});
+})()"""
 
 
 class PaxProErro(RuntimeError):
@@ -153,6 +165,7 @@ class PaxPro:
         self._aprovada: Revisao | None = None
         self._reabrir = None
         pagina.set_default_timeout(timeout)
+        pagina.add_init_script(OBSERVAR_RESUMO)
 
     @classmethod
     def abrir(cls, conta: str, login: str, senha: str) -> "PaxPro":
@@ -269,10 +282,12 @@ class PaxPro:
             if not numero or (chave == "saleNumber" and numero[1] != valor):
                 raise PaxProErro("Número divergente na lista retornada.")
             titulo = cartao.locator(".card-content label.limited-text").inner_text().strip()
-            cancelada = cartao.get_by_text("CANCELADA", exact=True).is_visible()
-            estado = "CANCELADA" if cancelada else cartao.locator(".status-bar-card img[title]").first.get_attribute("title")
-            if not cancelada and _normal(estado or "") == "cancelada":
-                raise PaxProErro("O cartão não exibe o texto do status CANCELADA.")
+            indicador = cartao.locator(".card-content label.card-value:visible")
+            cancelada = indicador.inner_text().strip() == "CANCELADA"
+            icone = cartao.locator(".status-bar-card img[title]:visible").first.get_attribute("title") or ""
+            if cancelada != (_normal(icone) == "cancelada"):
+                raise PaxProErro("O texto e o ícone do status do cartão divergem.")
+            estado = "CANCELADA" if cancelada else icone
             resultado.append((numero[1], titulo, estado or ""))
         if len({r[0] for r in resultado}) != len(resultado):
             raise PaxProErro("Cartões duplicados na consulta.")
@@ -583,12 +598,15 @@ class PaxPro:
             return numeros[0]
         return None
 
-    def _confirmar_aviso(self, mensagem: Locator):
+    def _botao_do_aviso(self, mensagem: Locator):
         # Nos snapshots, o texto e OK ficam no mesmo contêiner. Nunca confirme outra caixa.
         mensagem.wait_for(timeout=self.timeout)
         formulario = mensagem.locator("xpath=ancestor::*[contains(concat(' ',normalize-space(@class),' '),' vex-dialog-form ')][1]")
         caixa = formulario if formulario.count() == 1 else mensagem.locator("xpath=..")
-        caixa.get_by_role("button", name=re.compile(r"^ok$", re.I)).click(timeout=self.timeout)
+        return caixa.get_by_role("button", name=re.compile(r"^ok$", re.I))
+
+    def _confirmar_aviso(self, mensagem: Locator):
+        self._botao_do_aviso(mensagem).click(timeout=self.timeout)
 
     def _aguardar_salvamento(self) -> str | None:
         fechamento = self.pagina.get_by_text(
@@ -687,6 +705,30 @@ class PaxPro:
             raise PaxProErro("A página financeira não identifica a venda esperada.")
         self.conferir_conta()
 
+    def _confirmar_navegacao(self, aviso, caminho, numero, antes_de_confirmar):
+        if antes_de_confirmar is None:
+            raise PaxProErro("O acesso ao financeiro exige autorização para salvar a venda.")
+        self._rota_financeira(caminho, numero)
+        antes_de_confirmar()
+        botao = self._botao_do_aviso(aviso)
+        botao.click(trial=True, timeout=self.timeout)
+        self._rota_financeira(caminho, numero)
+        # Confere o documento, a conta e o botão no mesmo evento que o aciona.
+        confirmado = botao.evaluate(r"""(b,[origem,caminho,numero,conta]) => {
+            const url = new URL(location.href);
+            const agencias = [...document.querySelectorAll('.px-agency-name')].filter(
+                e=>e.getBoundingClientRect().height && getComputedStyle(e).visibility==='visible');
+            const normal = s=>s.trim().split(/\s+/u).join(' ').toLocaleLowerCase('pt-BR');
+            const r = b.getBoundingClientRect(), alvo = document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+            if (url.origin!==origem || url.pathname!==caminho || url.searchParams.getAll('n').length!==1 ||
+                url.searchParams.get('n')!==numero || agencias.length!==1 ||
+                normal(agencias[0].innerText)!==normal(conta) || !b.contains(alvo) || b.matches(':disabled')) return false;
+            b.click();
+            return true;
+        }""", [self.origem, caminho, numero, self.conta])
+        if not confirmado:
+            raise PaxProErro("O alvo do aviso financeiro mudou antes da confirmação.")
+
     def _abrir_financeiro(self, caminho, numero, antes_de_confirmar):
         p = self.pagina
         # A interface carrega os dados da venda neste GET normal. Totais iniciais podem ser zero.
@@ -702,18 +744,41 @@ class PaxPro:
             self._rota_financeira(caminho, numero)
             painel.or_(aviso).or_(sucesso).filter(visible=True).first.wait_for()
             if aviso.is_visible():
-                if antes_de_confirmar is None:
-                    raise PaxProErro("O acesso ao financeiro exige autorização para salvar a venda.")
-                self._rota_financeira(caminho, numero)
-                antes_de_confirmar()
-                self._confirmar_aviso(aviso)
+                self._confirmar_navegacao(aviso, caminho, numero, antes_de_confirmar)
                 painel.or_(sucesso).filter(visible=True).first.wait_for()
             if sucesso.is_visible():
                 self._confirmar_aviso(sucesso)
         if not consulta.value.ok or consulta.value.finished():
             raise PaxProErro("A consulta financeira da venda ficou inconclusiva.")
         self._rota_financeira(caminho, numero)
-        return painel
+        return painel, consulta.value
+
+    def _total_da_consulta(self, resposta, lado, alvo):
+        # Somente a resposta GET que a própria página abriu. Nenhuma requisição adicional.
+        try:
+            dados = resposta.json()
+            item, = dados["itens"]
+            if (str(dados["number"]) != alvo.numero or dados["name"] != alvo.titulo
+                    or item["booking"] != alvo.localizador):
+                raise PaxProErro("Os dados recebidos pelo financeiro pertencem a outra venda.")
+            if lado == "cliente":
+                colecoes = [dados["installmentPayment"], dados["directFranchiseProviderPaymentInstallments"]]
+                total = dados["totalLiquidValue"]
+            else:
+                colecoes = [item["providerInstallments"], item["directProviderPaymentInstallments"],
+                            dados["commissionInstallmentPayment"], dados["franchisePackageProviderInstallmentPayment"],
+                            dados["royaltiesInstallmentPayment"]]
+                total = item["totalProvider"]
+            if any(c != [] for c in colecoes):
+                raise PaxProErro("A consulta da página financeira contém parcelas ou dados inesperados.")
+            if type(total) not in (int, float):
+                raise ValueError
+            centavos = Decimal(str(total)) * 100
+            if not centavos.is_finite() or centavos < 0 or centavos != int(centavos):
+                raise ValueError
+            return int(centavos)
+        except (ValueError, TypeError, KeyError):
+            raise PaxProErro("Os dados financeiros recebidos pela página estão incompletos.") from None
 
     def financeiros(self, numero: str, *, antes_de_confirmar=None) -> Financeiros:
         # As duas rotas pertencem à interface autenticada. Nunca alteramos títulos ou parcelas.
@@ -721,8 +786,21 @@ class PaxPro:
         lados = []
         for lado, caminho in (("cliente", "/sale/finalize"), ("fornecedor", "/sale/provider")):
             try:
-                painel = self._abrir_financeiro(caminho, numero, antes_de_confirmar)
-                lados.append(self._ler_financeiro(painel, lado, alvo))
+                painel, resposta = self._abrir_financeiro(caminho, numero, antes_de_confirmar)
+                total = self._total_da_consulta(resposta, lado, alvo)
+                seletor = (".payment-panel .sale-liquid-total" if lado == "cliente"
+                           else ".provider-panel .payment-summary .payment-total-price")
+                self.pagina.wait_for_function(r"""([seletor,url,total])=>{
+                    const requisicoes = performance.getEntriesByName(url,'resource');
+                    const campo = document.querySelector(seletor);
+                    const hora = window.__renderFinanceiro?.get(campo);
+                    const centavos = campo?.innerText.trim().replace(/[.,]/g,'').replace(/^0+(?=\d)/,'');
+                    return requisicoes.length===1 && requisicoes[0].responseEnd>0 &&
+                        hora>requisicoes[0].responseEnd && centavos===total;
+                }""", arg=[seletor, resposta.url, str(total)], timeout=self.timeout)
+                financeiro = self._ler_financeiro(painel, lado, alvo, total)
+                self._rota_financeira(caminho, numero)
+                lados.append(financeiro)
             except (BrowserError, AssertionError, PaxProErro):
                 lados.append(Financeiro(False, None, None, None))
                 # Uma tela ou alvo desconhecido impede confirmar outro aviso de navegação.
@@ -731,7 +809,7 @@ class PaxPro:
                     break
         return Financeiros(*lados)
 
-    def _ler_financeiro(self, painel, lado, alvo):
+    def _ler_financeiro(self, painel, lado, alvo, total_esperado):
         cliente = lado == "cliente"
         cabecalho = "Pagamento Cliente Agência" if cliente else "Títulos do fornecedor"
         if _normal(painel.locator(":scope > header:visible").inner_text()) != _normal(cabecalho):
@@ -776,6 +854,7 @@ class PaxPro:
             # Mesmo sem títulos, o PaxPro exibe um bloco com três rótulos e o botão de adicionar.
             vazio = topo.evaluate("""e => {
                 const filhos = (n, ...seletores) => n.children.length === seletores.length &&
+                    ![...n.childNodes].some(c=>c.nodeType===Node.TEXT_NODE && c.textContent.trim()) &&
                     seletores.every((s,i)=>n.children[i].matches(s) && n.children[i].getClientRects().length);
                 if (!filhos(e,'.provider-installments-container','div.grid-100.tablet-grid-100.mobile-grid-100','.add-payment-item')) return false;
                 const [lista, espaco, adicionar] = e.children;
@@ -785,7 +864,7 @@ class PaxPro:
                     !espaco.childElementCount && !espaco.textContent.trim() && filhos(adicionar,'button.new-title');
             }""")
             linhas = 0 if vazio else None
-        return Financeiro(liquido == restante + titulos, linhas, titulos, pago)
+        return Financeiro(total_esperado == liquido == restante + titulos, linhas, titulos, pago)
 
     def _alvo_atual(self, r: Recibo, desabilitado: bool, reabrir: bool):
         e = self.estado_item(r.numero)

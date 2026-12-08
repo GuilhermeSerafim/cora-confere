@@ -188,3 +188,19 @@ def test_queda_de_janela_durante_salvamento_reabre_somente_para_conferir(ambient
     fim = aprovar(fluxo, fluxo.iniciar(pax.r))
     assert "CANCELADA" in fim.mensagem and not reg.pendentes()
     assert pax.acoes.count("salvar_final") == 1
+
+def test_r1_viajante_reabilitado_apos_intencao_de_cancelar_impede_financeiro(ambiente, monkeypatch):
+    fluxo, pax, reg = ambiente
+    def cair(recibo):
+        pax.registrar("cancelar_item")
+        raise PaxProErro("Sessão perdida.")
+    monkeypatch.setattr(pax, "cancelar_item", cair)
+    aprovar(fluxo, fluxo.iniciar(pax.r))
+    p, = reg.pendentes()
+    assert p.fase == "cancelar_item"
+    pax.e = replace(pax.e, desabilitado=False)
+    pax.falha = "aviso"
+    fim = Cancelamento(pax, reg).retomar(p)
+    assert "pendente" in fim.mensagem
+    assert reg.pendentes()[0].navegacoes == 0
+    assert pax.acoes == ["remover_viajante", "cancelar_item"]

@@ -10,9 +10,9 @@ Object.defineProperty(window, "gravacoes", {get:()=>Number(sessionStorage.getIte
 function card(numero,titulo) {
   return `<div class="panel card"><span class="title-sale">Venda ${numero}</span>
     <figure class="step" onclick="location.href='/sale?n=${numero}'"><i title="Editar">Editar</i></figure>
-    <div class="status-bar-card">${numero==="999" && sessionStorage.cancelada==="sim" ? "CANCELADA" :
-      (modo==="somente-icone" ? '<img title="CANCELADA">' : '<img title="Vendas abertas">')}</div>
-    <div class="card-content"><label class="limited-text">${titulo}</label></div></div>`;
+    <div class="status-bar-card"><img title="${sessionStorage.cancelada==="sim" || modo==="somente-icone" ? 'Cancelada' : 'Vendas abertas'}"></div>
+    <div class="card-content"><label class="limited-text">${titulo}</label><label class="card-value">${sessionStorage.cancelada==="sim"?"CANCELADA":"R$ 840,00"}</label>
+    ${modo==="outra-etiqueta"?'<label class="text-center">CANCELADA</label>':''}</div></div>`;
 }
 if(location.pathname === "/sale/home/") {
   main.innerHTML=`<button id="pesquisar">Buscar Venda</button><a href="/sale">Nova venda</a>
@@ -54,16 +54,42 @@ if(location.pathname === "/sale/home/") {
     <div><label class="installment-provider-name">Operadora Teste</label><label> - </label>
     <label class="installment-provider-sale-item">Diária de hospedagem - Reserva TESTE-PRESENTE</label></div></div>
     <div class="grid-100 tablet-grid-100 mobile-grid-100">&nbsp;</div><div class="add-payment-item"><button class="new-title">Adicionar Novo Título</button></div></div>`;
-  const mostrar=async()=>{
-    await fetch("/api/sale/"+new URLSearchParams(location.search).get("n"));
+  const painel=()=>{
     main.innerHTML=`<article class="${cliente?"payment-panel":"provider-panel"}"><header>${cliente?"PAGAMENTO CLIENTE AGÊNCIA":"TÍTULOS DO FORNECEDOR"}</header>
       <${cliente?'section class="payment-section"':'article class="provider-installments"'}><div class="payment-summary">
       <b>${cliente?"SUMÁRIO (BRL)":"RESUMO FORNECEDOR (BRL)"}</b>${resumo}</div>${regiao}</${cliente?"section":"article"}></article>`;
+    if(modo==="venda-zero")todos(".payment-summary span").forEach(c=>c.textContent="0,00");
     if(modo==="linha-"+(cliente?"cliente":"fornecedor")) {
       const linha=document.createElement("div");linha.textContent="Parcela 1 0,00";
       el(cliente?".payment-items":".provider-installments-container").append(linha);
     }
     if(modo==="ausente-"+(cliente?"cliente":"fornecedor")) el(cliente?".payment-items":".top-provider").remove();
+    if(!cliente && ["texto-topo","texto-container"].includes(modo)) {
+      el(modo==="texto-topo"?".top-provider":".provider-installments-container").prepend("Parcela 1 R$ 0,00");
+    }
+  };
+  const mostrar=async()=>{
+    const lado=cliente?"cliente":"fornecedor";
+    const atrasada=modo==="atrasada-"+lado || modo==="sem-render-"+lado;
+    if(atrasada){
+      painel();
+      todos(".payment-summary span").forEach(c=>c.textContent="0,00");
+    }
+    await (await fetch("/api/sale/"+new URLSearchParams(location.search).get("n"))).json();
+    if(modo==="sem-render-"+lado)return;
+    if(atrasada){
+      setTimeout(()=>{
+        const li=document.createElement("div");li.textContent="Parcela 1 R$ 0,00";
+        el(cliente?".payment-items":".provider-installments-container").append(li);
+      },2000);
+    } else {
+      painel();
+      if(modo==="total-posterior-"+lado){
+        const campos=todos(cliente?".sale-liquid-total,.payment-remaining":".payment-total-price,.provider-installment-value-remaining");
+        campos.forEach(c=>c.textContent="0,00");
+        setTimeout(()=>campos.forEach(c=>c.textContent="840,00"),500);
+      }
+    }
   };
   if(modo==="aviso-financeiro" && !cliente) {
     main.innerHTML='<div><p>Salvar esta venda resultará no seu fechamento. Deseja continuar?</p><button>Ok</button></div>';
