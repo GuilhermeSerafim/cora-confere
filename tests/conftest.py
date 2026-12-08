@@ -14,12 +14,13 @@ def cliente_ia():
 
         def responder(requisicao):
             chamadas.append(json.loads(requisicao.content))
+            saida = resultado(chamadas[-1]) if callable(resultado) else resultado
             if indisponivel:
                 raise httpx.ConnectError("segredo-simulado", request=requisicao)
             conteudo = (
                 {"type": "refusal", "refusal": "segredo-simulado"}
                 if recusa
-                else {"type": "output_text", "text": json.dumps(resultado), "annotations": []}
+                else {"type": "output_text", "text": json.dumps(saida), "annotations": []}
             )
             return httpx.Response(200, json={
                 "id": "resp_teste",
