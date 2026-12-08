@@ -6,14 +6,19 @@ Quem opera o aplicativo cola a confirmação fictícia de uma hospedagem com um 
 
 | Condição inicial | Ação | Resultado esperado |
 | --- | --- | --- |
+| O documento cobre dois hóspedes, mais de uma hospedagem ou outro produto | Colar a confirmação. | A ferramenta identifica o que excede o caso da demo e encerra antes de oferecer uma gravação parcial. Uma pessoa identificada apenas como compradora pode acompanhar o nome do único hóspede. |
 | Confirmação completa de reserva nova | Colar a confirmação. A ferramenta consulta uma vez pelo localizador como único critério, removendo filtros restritivos como o período. | Com a busca concluída e zero vendas encontradas, abre o rascunho. A pessoa vê os dados extraídos para revisão. |
 | Dados da reserva conferidos | Aprovar o lançamento. | A ferramenta grava uma única venda, busca o número atribuído pelo PaxPro, reabre a ficha, confere os campos aprovados e mostra o número da venda. |
 | Falta a data de saída | Colar a confirmação incompleta. | A ferramenta sinaliza o dado ausente e aguarda a data. Uma saída preenchida automaticamente pelo PaxPro não supre a informação que falta na confirmação. |
+| O documento identifica a hóspede Ana e Paulo como responsável pela compra | Colar a confirmação. | O resumo mostra Ana como hóspede e Paulo como comprador e pede a aprovação do lançamento. Dois nomes em uma lista de hóspedes, por si só, não identificam o comprador. |
+| O documento identifica apenas a hóspede Ana | Revisar o resumo. | A pergunta abaixo do resumo explicita o efeito de salvar e pede confirmação para registrar Ana como responsável pela compra. “Pode” aprova o lançamento com Ana nos dois papéis. Se a pessoa indicar Paulo, a ferramenta preserva Ana como hóspede, confere a identificação de Paulo no PaxPro, apresenta o resumo corrigido e aguarda nova aprovação. Um comprador indicado que não possa ser identificado mantém a venda pendente. |
 | A mesma hospedagem já existe | Colar novamente a confirmação. | A ferramenta compara localizador, hotel, datas e viajante, informa que a hospedagem já está cadastrada e encerra a criação. O aviso identifica hóspede, hotel e estadia, com o número da venda no fim para consulta. |
 | Há uma divergência ou várias candidatas | Conferir os dados do e-mail e os do PaxPro. | A pessoa vê o que difere (por exemplo, as duas datas de saída) e escolhe **É a mesma hospedagem**, **É outra hospedagem** ou **Vou conferir depois**. Para várias opções, vê os dados de cada uma e pode indicar **Nenhuma dessas**. Ao indicar outra hospedagem, a ferramenta descarta a candidata e verifica as demais. Adiar mantém o lançamento pendente. Identificar a reserva preserva a venda existente. |
 | A busca falha ou o retorno ao salvar é incerto | Tentar localizar a reserva. | A criação fica em pausa se a busca inicial falhar. Se já houve tentativa de gravação, a ferramenta consulta o registro antes de qualquer nova tentativa. |
 
 **Aceite no aplicativo instalado: pendente.** O teste de criação começa com uma confirmação nova na interface do aplicativo e termina com o número e os dados conferidos no PaxPro. [Roteiro no Windows](../demonstracao-windows/aceite.md)
+
+A regra de confirmação do comprador foi aprovada para o produto em 08/12/2026. O SOP usado nos ensaios ainda descreve essa pergunta como proposta. A implementação segue a regra acima. O caso de um comprador diferente do hóspede precisa ser verificado na ficha reaberta. [Design do aplicativo](../demonstracao-windows/spec.md)
 
 ## Testes de DEMO-01
 
