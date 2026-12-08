@@ -129,6 +129,33 @@ def test_retomada_apos_perda_de_sessao_invalida_aprovacao(ambiente):
     assert "confirmação" in pronto.mensagem.lower()
 
 
+def test_segunda_venda_sem_id_nao_oferece_cancelar_a_primeira(ambiente, monkeypatch):
+    from test_criacao import confirmacao, ficha
+    chat, pax, _, _ = ambiente
+    primeira = chat.enviar(EMAIL, chat.iniciar().revisao)
+    recibo_a = chat.enviar("sim", primeira.revisao).recibo
+    assert recibo_a.numero == "321"
+
+    def salvar_segunda():
+        pax.vendas["322"] = replace(ficha("322", pax.rascunho.dados), id_contato=None)
+        pax.gravacoes += 1
+        pax.rascunho = None
+        return "322"
+
+    with monkeypatch.context() as segunda:
+        segunda.setattr(chat.interpretador, "extrair", lambda texto: confirmacao(ref="B"))
+        segunda.setattr(pax, "salvar", salvar_segunda)
+        revisao_b = chat.enviar("Confirmação da hospedagem B", chat.turno.revisao)
+        criada_b = chat.enviar("sim", revisao_b.revisao)
+    assert "322 criada e conferida" in criada_b.mensagem and criada_b.recibo is None
+    pedido = chat.enviar("cancele essa venda", criada_b.revisao)
+    if pedido.pergunta:
+        chat.enviar("sim", pedido.revisao)
+    assert pax.numero_cancelado is None and not pedido.pergunta
+    assert chat.enviar(EMAIL, chat.turno.revisao).recibo == recibo_a
+    assert pax.gravacoes == 2
+
+
 def test_abertura_reconcilia_antes_do_proximo_email_e_guarda_recibo(ambiente):
     chat, pax, reg, chamadas = ambiente
     pax.perder_resposta = True

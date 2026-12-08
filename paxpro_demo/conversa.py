@@ -153,6 +153,8 @@ class Conversa:
             elif pediu_retomada(texto):
                 return self._reconectar()
             else:
+                self.ultimo_recibo = None
+                self.turno = aviso(_INICIO)
                 dados = self.interpretador.extrair(texto)
                 self.operacao = self.criacao
                 turno = self.criacao.iniciar(dados)

@@ -27,6 +27,8 @@ O instalador 0.1.0 que cancelou a venda tinha SHA-256 `71927D59269E83444182A4238
 
 O aplicativo passa a registrar, na conclusão de uma criação, o hash da identidade conferida do item, do viajante e do contato. Ao reapresentar o e-mail, uma mudança de posição do item ou de um desses identificadores mantém a venda como duplicata informativa. O mesmo vale para criações anteriores que não registraram essa identidade. As capturas da venda 132 acima documentam a execução com a versão 0.1.0.
 
+Ao receber uma nova confirmação, a conversa invalida o recibo anterior. O teste integrado com duas vendas simuladas verificou que, ao concluir a segunda sem um identificador de contato, o pedido de cancelamento deixa a primeira venda intacta. Reapresentar a confirmação original ainda recupera o recibo da primeira venda quando a identidade confere.
+
 ## Avaliação pela agência
 
 Depois de assistir à demonstração, Gil avalia se a rotina resolve seu trabalho e quais ajustes seriam necessários. A planilha mensal fica fora da demo. Os tipos de venda cobertos pelo piloto pago e as condições de gravação automática dependem de acordo com a agência. [Perguntas da descoberta](../../context/perguntas-e-resultados.md) · [Condições comerciais apresentadas](../../context/proposta-inicial-paxpro.md#condições-comerciais-apresentadas)
