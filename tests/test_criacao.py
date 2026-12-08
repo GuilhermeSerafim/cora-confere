@@ -276,7 +276,7 @@ def test_adiamento_nao_grava_e_localizador_pendente_reconcilia(ambiente):
     assert aprovar(fluxo, nova).recibo is None
     pax.busca_indisponivel = False
     atual = fluxo.iniciar(confirmacao())
-    assert atual.recibo is None and "321" in atual.mensagem
+    assert atual.recibo.numero == "321" and "anterior" in atual.mensagem.lower()
     assert not registro.pendentes() and pax.gravacoes == 1
 
 
@@ -370,3 +370,41 @@ def test_data_da_venda_ilegivel_interrompe_a_conferencia(ambiente, monkeypatch, 
     turno = fluxo.iniciar(confirmacao())
     assert not turno.recibo and "novamente" in turno.mensagem
     assert not registro.pendentes() and pax.gravacoes == 0
+
+
+@pytest.mark.parametrize("comprador", [True, False])
+def test_reenvio_do_mesmo_documento_entrega_recibo_recuperado(ambiente, comprador):
+    fluxo, pax, registro = ambiente
+    dados = confirmacao(comprador=comprador)
+    pax.perder_resposta = True
+    assert not aprovar(fluxo, fluxo.iniciar(dados)).recibo
+    pax.busca_indisponivel = False
+    retomada = Criacao(pax, registro).iniciar(dados)
+    assert retomada.recibo.numero == "321" and retomada.recibo.hospede == "Ana Teste"
+    assert "anterior" in retomada.mensagem.lower() and "recuperad" in retomada.mensagem.lower()
+    assert pax.gravacoes == 1 and not registro.pendentes()
+
+
+@pytest.mark.parametrize("mudanca", ["comprador", "tarifa", "categoria", "ficha_ausente", "documento_incompleto"])
+def test_recibo_recuperado_exige_documento_integral_e_ficha_verificada(ambiente, mudanca):
+    fluxo, pax, registro = ambiente
+    pax.perder_resposta = True
+    assert not aprovar(fluxo, fluxo.iniciar(confirmacao())).recibo
+    pax.busca_indisponivel = False
+    outro = confirmacao()
+    if mudanca == "comprador":
+        outro.comprador = Pessoa(nome="Bia", sobrenome="Luz")
+    elif mudanca == "tarifa":
+        outro.itens[0].tarifa_centavos = 10000
+    elif mudanca == "categoria":
+        outro.itens[0].categoria = "Luxo"
+    elif mudanca == "ficha_ausente":
+        pax.vendas.clear()
+    else:
+        outro.itens[0].saida = None
+    recebido = Criacao(pax, registro).iniciar(outro)
+    assert recebido.recibo is None and pax.gravacoes == 1
+    if mudanca == "ficha_ausente":
+        assert "pendente de conferência" in recebido.mensagem and registro.pendentes()
+    if mudanca == "documento_incompleto":
+        assert "saída" in recebido.pergunta and registro.pendentes()

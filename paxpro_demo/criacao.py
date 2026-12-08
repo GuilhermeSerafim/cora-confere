@@ -138,10 +138,16 @@ class Criacao:
         pendente = next((p for p in self.registro.pendentes() if p.operacao == "criar" and p.chave == chave), None)
         if pendente:
             # A intenção anterior pode pertencer a outra estadia com o mesmo localizador.
-            if self.retomar(pendente).recibo is None:
+            conferida = self._conferir_pendencia(pendente)
+            if conferida is None:
                 return self._mostrar("fim", f"A gravação anterior para a reserva {h.localizador} segue pendente de conferência. "
                                      "Esta confirmação aguarda a identificação dessa venda.")
-            # Recomece a comparação do documento atual. O recibo anterior não o autoriza.
+            # Compare todos os campos da confirmação, mantendo os totais e o cabeçalho verificados.
+            comprador = dados.comprador or h.viajantes[0]
+            documento = replace(conferida.revisao, dados=dados, comprador_exibido=_nome(comprador))
+            if _digest_da_tela(documento) == pendente.digest:
+                return self._concluida(conferida, pendente, recuperada=True)
+            # Para outro documento, prossiga com a busca e a revisão independentes.
         anterior = self.registro.ultima_concluida(chave, "criar")
         self._apos = anterior.id if anterior else None
         self._candidatas = self.pax.buscar(h.localizador)
@@ -270,26 +276,31 @@ class Criacao:
         # Mesmo um aviso de sucesso não comprova quais dados ficaram gravados.
         self.registro.anotar(chave, "incerta", numero, operacao="criar")
         pendente = next((p for p in self.registro.pendentes() if p.chave == chave and p.revisao == token), None)
-        return self.retomar(pendente) if pendente else self._pendente()
+        ficha = self._conferir_pendencia(pendente) if pendente else None
+        return self._concluida(ficha, pendente, recuperada=False) if ficha else self._pendente()
 
     def _pendente(self):
         return self._mostrar("fim", "Lançamento pendente de conferência no PaxPro.")
 
     def retomar(self, pendencia: Pendencia) -> Turno:
+        ficha = self._conferir_pendencia(pendencia)
+        return self._concluida(ficha, pendencia, recuperada=True) if ficha else self._pendente()
+
+    def _conferir_pendencia(self, pendencia: Pendencia) -> Ficha | None:
         if (pendencia.operacao != "criar" or self.pax.conta != self.conta
                 or chave_operacao(self.conta, pendencia.referencia) != pendencia.chave
                 or pendencia not in self.registro.pendentes()):
-            return self._pendente()
+            return None
         try:
             self._descartar()
             fichas = self._localizar(pendencia)
         except _FALHA_DE_TELA:
             if not self._restaurar():
-                return self._pendente()
+                return None
             try:
                 fichas = self._localizar(pendencia)
             except _FALHA_DE_TELA:
-                return self._pendente()
+                return None
         try:
             conferidas = [f for f in fichas if (
                 (not pendencia.numero or f.numero == pendencia.numero)
@@ -300,19 +311,22 @@ class Criacao:
                 and _digest_da_tela(f.revisao) == pendencia.digest
             )]
         except PaxProErro:
-            return self._pendente()
+            return None
         if len(conferidas) != 1:
-            return self._pendente()
+            return None
         f, = conferidas
+        return f if self.registro.reconciliar(pendencia, f.numero) else None
+
+    def _concluida(self, f: Ficha, pendencia: Pendencia, *, recuperada: bool) -> Turno:
         h = f.dados.itens[0]
         recibo = Recibo(
             conta=self.conta, numero=f.numero, titulo=f.titulo, localizador=h.localizador,
             hospede=_nome(h.viajantes[0]), hotel=h.hotel, entrada=h.entrada, saida=h.saida,
             posicao_item=f.posicao_item, id_viajante=f.id_viajante, id_contato=f.id_contato, digest=pendencia.digest,
         )
-        if not self.registro.reconciliar(pendencia, f.numero):
-            return self._pendente()
-        return self._mostrar("fim", f"Venda {f.numero} criada e conferida no PaxPro.\n{_estadia(h)}.\n"
+        resultado = (f"Gravação anterior recuperada e conferida no PaxPro: venda {f.numero}." if recuperada
+                     else f"Venda {f.numero} criada e conferida no PaxPro.")
+        return self._mostrar("fim", f"{resultado}\n{_estadia(h)}.\n"
                              f"Responsável pela compra: {f.revisao.comprador_exibido}.", recibo=recibo)
 
     def _localizar(self, p: Pendencia) -> list[Ficha]:
