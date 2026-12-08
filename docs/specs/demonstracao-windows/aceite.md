@@ -1,6 +1,6 @@
 # Aceite da demonstração no Windows
 
-**Estado em 08/12/2026: execução no aplicativo instalado pendente.** A demonstração apresenta a rotina de lançamento de vendas no PaxPro a partir de uma confirmação fictícia de hospedagem. Quem apresenta instala e abre o aplicativo no próprio PC Windows e conduz a execução pela interface dele, sem comandos no chat do Codex.
+**Criação e cancelamento verificados em 08/12/2026, no Windows 11, versão 0.1.0.** A confirmação fictícia de Teste Verbena gerou a venda **132**, localizador `TST-9AE7A206EA`, título **TESTE TST-9AE7A206EA**. O histórico final do PaxPro mostra **CANCELADA**.
 
 | Etapa | Ação na apresentação | O que conferir |
 | --- | --- | --- |
@@ -9,7 +9,19 @@
 
 ## Evidência do produto instalado
 
-Registrar a versão instalada, a data, o número da venda e o resultado de cada etapa. Anexar uma captura ou gravação que permita comparar o resultado do aplicativo com o registro no PaxPro. Se apenas uma etapa passar, registrar o seu resultado e manter a outra pendente. Os testes anteriores dos playbooks têm seus próprios registros nas duas especificações.
+O instalador por usuário criou o atalho **Iniciar → PaxPro Demo**. Ele abriu a conversa e o Chromium distribuído com o aplicativo em `%LOCALAPPDATA%\Programs\PaxProDemo`. O processo foi iniciado fora do checkout, com apenas os diretórios do Windows no PATH e apontando o cache externo de navegadores para um caminho inexistente. A configuração privada existente no PC foi preservada.
+
+### Criação e reabertura
+
+Antes do envio, a busca pelo localizador retornou zero cartões. Na janela, a API de IA leu o texto colado e o resumo mostrou uma hospedagem de 15 a 17/02/2027, duas diárias, **Cativa Operadora**, **Ibis Styles Goiania Marista**, quarto **Double**, categoria **Standard**, regime **Café da Manhã** e valores zerados em reais. Teste Verbena constava como hóspede e compradora prevista. Após **Pode lançar**, a janela confirmou a venda 132 e Teste Verbena como compradora. Uma busca independente retornou um único cartão para o localizador, e a reabertura pelo número conferiu hotel, datas, hóspede e comprador. [Recibo no aplicativo](imagens/criacao-132-app.png) · [Cartão ativo no PaxPro](imagens/criacao-132-paxpro.png)
+
+### Cancelamento da venda 132
+
+A primeira instalação pausou ao ler o estado ativo **Ainda não embarcado**. O instalador corrigido reconheceu esse estado. Após reinstalar e abrir pelo mesmo atalho, reapresentamos o texto original. A conversa reconheceu a hospedagem já cadastrada e recuperou o recibo da 132 a partir do registro local e da ficha no PaxPro. A execução teve uma única criação.
+
+Na conversa, **Cancele essa venda** abriu a revisão com número, título, hóspede, hotel, datas e localizador. A resposta que incluía o número fez o aplicativo reapresentar a pergunta. Ao responder **Sim**, os dois financeiros foram conferidos sem títulos, a hospedagem foi cancelada e o salvamento final teve retorno de sucesso. A conversa confirmou **Venda 132 conferida no histórico: CANCELADA**. Uma busca independente pelo número retornou o mesmo título e status. [Conversa no aplicativo instalado](imagens/cancelamento-132-app.png) · [Cartão cancelado no PaxPro](imagens/cancelamento-132-paxpro.png)
+
+O instalador final está em `dist\PaxProDemo-Setup.exe`, com SHA-256 `71927D59269E83444182A4238E508D44ED6185E660B0BDBED1D4398C42A4FBB8`. O recibo de criação foi obtido antes da reinstalação. A identificação da duplicata e o cancelamento foram verificados na compilação final. Os ensaios históricos dos playbooks estão nas especificações de [criação](../criar-venda-hospedagem/spec.md) e [cancelamento](../cancelar-venda-de-teste/spec.md).
 
 ## Avaliação pela agência
 

@@ -143,9 +143,7 @@ class Criacao:
                 return self._mostrar("fim", f"A gravação anterior para a reserva {h.localizador} segue pendente de conferência. "
                                      "Esta confirmação aguarda a identificação dessa venda.")
             # Compare todos os campos da confirmação, mantendo os totais e o cabeçalho verificados.
-            comprador = dados.comprador or h.viajantes[0]
-            documento = replace(conferida.revisao, dados=dados, comprador_exibido=_nome(comprador))
-            if _digest_da_tela(documento) == pendente.digest:
+            if self._documento_confere(conferida, pendente):
                 return self._concluida(conferida, pendente, recuperada=True)
             # Para outro documento, prossiga com a busca e a revisão independentes.
         anterior = self.registro.ultima_concluida(chave, "criar")
@@ -154,7 +152,20 @@ class Criacao:
         self._anteriores = {_digest_da_tela(f.revisao) for f in self._candidatas}
         if anterior and anterior.numero not in {f.numero for f in self._candidatas}:
             return self._pendente()
+        if anterior and len(self._candidatas) == 1:
+            ficha, = self._candidatas
+            if (ficha.numero == anterior.numero and ficha.titulo == ficha.revisao.titulo == "TESTE " + h.localizador
+                    and ficha.dados.itens[0].localizador == h.localizador
+                    and anterior.digest in self._anteriores and self._documento_confere(ficha, anterior)
+                    and ficha.estado and ficha.estado.casefold() != "cancelada"):
+                return self._existente(ficha, recibo=self._recibo(ficha, anterior))
         return self._avaliar_candidatas()
+
+    def _documento_confere(self, ficha: Ficha, registro: Pendencia) -> bool:
+        dados = self._dados
+        comprador = dados.comprador or dados.itens[0].viajantes[0]
+        documento = replace(ficha.revisao, dados=dados, comprador_exibido=_nome(comprador))
+        return _digest_da_tela(documento) == registro.digest
 
     def _avaliar_candidatas(self, *, adiada=False):
         if not self._candidatas:
@@ -172,8 +183,9 @@ class Criacao:
             pergunta += " Você também pode indicar o número de uma delas ou “Nenhuma dessas”."
         return self._mostrar("candidata", "\n".join(linhas), pergunta)
 
-    def _existente(self, f):
-        return self._mostrar("fim", f"A hospedagem já está cadastrada: {_estadia(f.dados.itens[0])}.\nVenda nº {f.numero}.")
+    def _existente(self, f, *, recibo=None):
+        return self._mostrar("fim", f"A hospedagem já está cadastrada: {_estadia(f.dados.itens[0])}.\nVenda nº {f.numero}.",
+                             recibo=recibo)
 
     def _escolher(self, escolha):
         escolha = " ".join(escolha.lower().split())
@@ -317,13 +329,17 @@ class Criacao:
         f, = conferidas
         return f if self.registro.reconciliar(pendencia, f.numero) else None
 
-    def _concluida(self, f: Ficha, pendencia: Pendencia, *, recuperada: bool) -> Turno:
+    def _recibo(self, f: Ficha, pendencia: Pendencia) -> Recibo:
         h = f.dados.itens[0]
-        recibo = Recibo(
+        return Recibo(
             conta=self.conta, numero=f.numero, titulo=f.titulo, localizador=h.localizador,
             hospede=_nome(h.viajantes[0]), hotel=h.hotel, entrada=h.entrada, saida=h.saida,
             posicao_item=f.posicao_item, id_viajante=f.id_viajante, id_contato=f.id_contato, digest=pendencia.digest,
         )
+
+    def _concluida(self, f: Ficha, pendencia: Pendencia, *, recuperada: bool) -> Turno:
+        h = f.dados.itens[0]
+        recibo = self._recibo(f, pendencia)
         resultado = (f"Gravação anterior recuperada e conferida no PaxPro: venda {f.numero}." if recuperada
                      else f"Venda {f.numero} criada e conferida no PaxPro.")
         return self._mostrar("fim", f"{resultado}\n{_estadia(h)}.\n"

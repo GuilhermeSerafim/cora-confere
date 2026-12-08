@@ -50,7 +50,7 @@ class Cancelamento:
         c = self.pax.cartao(numero)
         if c.numero != numero or not c.titulo.startswith("TESTE ") or _hash(c.titulo) != titulo_hash:
             raise PaxProErro("O número ou o título do cartão diverge do recibo.")
-        if c.status not in ("CANCELADA", "Vendas abertas", "Vendas fechadas"):
+        if c.status not in ("CANCELADA", "Vendas abertas", "Vendas fechadas", "Ainda não embarcado"):
             raise PaxProErro("O estado do cartão está ilegível ou é desconhecido.")
         return c
 

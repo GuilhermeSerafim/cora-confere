@@ -108,6 +108,30 @@ def candidata(fluxo, turno, escolha):
     return fluxo.responder(Resposta(tipo="candidata", candidata=escolha), turno.revisao)
 
 
+@pytest.mark.parametrize("divergencia", [None, "documento", "cadastro", "titulo", "numero", "conta"])
+def test_reabrir_app_so_recupera_recibo_da_propria_confirmacao(ambiente, divergencia):
+    fluxo, pax, registro = ambiente
+    dados = confirmacao()
+    original = aprovar(fluxo, fluxo.iniciar(dados)).recibo
+    salva = pax.vendas["321"]
+    if divergencia == "documento":
+        dados.itens[0].tarifa_centavos += 100
+    elif divergencia == "cadastro":
+        salva.revisao.consultor = "Outro"
+    elif divergencia == "titulo":
+        pax.vendas["321"] = replace(salva, titulo="TESTE Outro")
+    elif divergencia == "numero":
+        pax.vendas["321"] = replace(salva, numero="322")
+    elif divergencia == "conta":
+        pax.conta = "Outra agência"
+    turno = Criacao(pax, registro).iniciar(dados)
+    assert pax.gravacoes == 1
+    if divergencia:
+        assert turno.recibo is None
+    else:
+        assert turno.recibo == original and "já está cadastrada" in turno.mensagem
+
+
 def test_corrigir_localizador_e_aprovar_uma_vez(ambiente):
     fluxo, pax, _ = ambiente
     a = fluxo.iniciar(confirmacao())

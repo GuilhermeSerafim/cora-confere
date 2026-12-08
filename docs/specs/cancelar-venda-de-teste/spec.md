@@ -11,7 +11,7 @@ Quem opera o aplicativo solicita o cancelamento de uma venda fictícia identific
 | A identificação diverge, há itens ou viajantes inesperados, ou um dos financeiros tem título ou situação incerta | Solicitar o cancelamento. | A ferramenta pausa antes de remover viajantes ou produtos e informa o motivo. Se houver título, indica em qual lado ele apareceu e preserva o lançamento financeiro. |
 | O retorno da gravação se perdeu | Conferir o resultado pelo número da venda. | A ferramenta consulta o cartão antes de repetir qualquer ação. Se o número, o título ou o status não puderem ser confirmados, informa que o cancelamento está pendente de conferência. |
 
-**Aceite no aplicativo instalado: pendente.** Esta capacidade pode ser testada com uma venda fictícia elegível já identificada. Na apresentação de ponta a ponta, a entrada será a venda criada na mesma execução do aplicativo. [Roteiro no Windows](../demonstracao-windows/aceite.md)
+**Aceite no aplicativo instalado em 08/12/2026.** A conversa identificou e cancelou a venda fictícia 132, criada pelo próprio aplicativo. O cartão final trouxe o mesmo número e título, com status **CANCELADA**. [Evidência no Windows](../demonstracao-windows/aceite.md)
 
 ## Teste de DEMO-02
 

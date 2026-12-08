@@ -76,6 +76,14 @@ def aprovar(fluxo, turno):
     return fluxo.responder(Resposta(tipo="aprovacao"), turno.revisao)
 
 
+def test_venda_ainda_nao_embarcada_exige_revisao_para_cancelar(ambiente):
+    fluxo, pax, _ = ambiente
+    pax.c = replace(pax.c, status="Ainda não embarcado")
+    turno = fluxo.iniciar(pax.r)
+    assert "Posso cancelar" in turno.pergunta and pax.acoes == []
+    assert "CANCELADA" in aprovar(fluxo, turno).mensagem
+
+
 @pytest.mark.parametrize("divergencia", ["conta", "numero", "titulo", "hotel", "hospede", "entrada",
                                          "posicao_item", "id_contato", "digest", "status"])
 def test_cancelamento_pausa_antes_da_remocao(ambiente, divergencia):

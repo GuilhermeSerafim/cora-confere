@@ -17,7 +17,7 @@ from paxpro_demo.registro import Registro
 def criar_conversa() -> Conversa:
     config = carregar_config()
     if (Path(playwright.__file__).parent / "driver/package/.local-browsers").is_dir():
-        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "0")
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = "0"
     recursos = ExitStack()
     try:
         cliente = recursos.enter_context(OpenAI(api_key=config.chave_api))
