@@ -29,19 +29,19 @@ No cartão, clique em **Financeiro Cliente**. Isso abre **Pagamento Cliente Agê
 
 No **Resumo Fornecedor (BRL)**, confira **Títulos** e as linhas da reserva. Continue quando os dois lados estiverem zerados e sem linhas lançadas. Se encontrar um título, um valor sem explicação ou uma tela que não carregou, pare e registre em qual lado ocorreu. **Adicionar Novo Título** cria um lançamento e não faz parte da consulta.
 
-![Na venda 127, Títulos e Pago estavam zerados no resumo do fornecedor.](imagens/cancelar-venda-de-teste/financeiro-fornecedor.png)
+![Na venda 127, Títulos e Pago estavam zerados no resumo do fornecedor.](imagens/financeiro-fornecedor.png)
 
 ### 3. Remover o viajante da hospedagem
 
 Clique em **Voltar Venda**. Dentro do produto, localize o viajante de teste e clique na lixeira **Remover Viajante**. O PaxPro pergunta **Deseja realmente remover este item?**. Dê **Ok**. O nome pode continuar visível. A mensagem **Contato desabilitado, reabilitar?** confirma a mudança na ficha.
 
-![Mensagem exibida após remover o viajante da hospedagem.](imagens/cancelar-venda-de-teste/viajante-desabilitado.png)
+![Mensagem exibida após remover o viajante da hospedagem.](imagens/viajante-desabilitado.png)
 
 ### 4. Cancelar o produto e salvar a venda
 
 Na barra da **Diária de hospedagem**, clique no **X** à direita, identificado como **Cancelar**. O aviso menciona a possibilidade de reimportar um item importado. Confirme com **Ok** e confira se o comando mudou para **Reabrir**. Se a venda tiver outro produto, interrompa o teste antes de qualquer remoção.
 
-![O X na extremidade direita da barra verde cancela o item de hospedagem.](imagens/cancelar-venda-de-teste/cancelar-item.png)
+![O X na extremidade direita da barra verde cancela o item de hospedagem.](imagens/cancelar-item.png)
 
 Clique uma vez em **Salvar venda**. Na venda 127, o PaxPro avisou que salvar resultaria no fechamento da venda. Após **Ok**, exibiu **Venda salva com sucesso.** Se a mensagem desaparecer ou a conexão cair, siga para a busca de conferência antes de tentar salvar novamente.
 
@@ -49,10 +49,10 @@ Clique uma vez em **Salvar venda**. Na venda 127, o PaxPro avisou que salvar res
 
 Em **Vendas → Buscar Venda**, pesquise novamente por **No. Venda**. O cartão deve trazer o mesmo número, o título fictício e **CANCELADA**. Registre o resultado. Se o cartão continuar ativo, não aparecer ou trouxer outro número, registre o cancelamento como pendente de conferência.
 
-![Cartão da venda 127 após o cancelamento, encontrado pelo número.](imagens/cancelar-venda-de-teste/venda-cancelada.png)
+![Cartão da venda 127 após o cancelamento, encontrado pelo número.](imagens/venda-cancelada.png)
 
 ## Exemplo verificado
 
 Em 08/12/2026, a venda **127 — TESTE HOSPEDAGEM** tinha o localizador `TESTE-HOSP-0712-2304`, um viajante, uma hospedagem e R$ 0,00. Os dois financeiros estavam sem títulos. Após remover o viajante, cancelar o item e salvar, uma nova busca retornou um único cartão cinza com **CANCELADA**. Se essa mesma solicitação chegar outra vez, basta informar que a venda 127 já consta como cancelada.
 
-O procedimento cobre o registro no PaxPro. A aula descreve também um caminho com baixa e exclusão de títulos. Essa parte continua em revisão e não foi necessária na venda 127. [Fluxo, minutagem da aula e evidências](fluxos/cancelar-venda-de-teste.md)
+O procedimento cobre o registro no PaxPro. A aula descreve também um caminho com baixa e exclusão de títulos. Essa parte continua em revisão e não foi necessária na venda 127. [Minutagem da aula e evidência do cancelamento no SDD](../../specs/hospedagem-paxpro.md#teste-de-demo-02)

@@ -33,7 +33,7 @@ Use uma sessão do PaxPro na conta certa, com acesso a **Vendas**. Peça à agê
 
 Gil cola a confirmação. Na conta da agência, a ferramenta abre **Vendas → Buscar Venda**. Antes da busca, remove os filtros que restringem os resultados, caso estejam preenchidos. Por exemplo, limpa **De** e **Até** se houver um período selecionado. Em **Reserva/Localizador**, informa o código da confirmação e confere que ele é o único critério ativo. Só então clica uma vez em **Buscar Vendas**.
 
-![Filtro usado para buscar a confirmação do fornecedor.](imagens/criar-venda-hospedagem/buscar-reserva.png)
+![Filtro usado para buscar a confirmação do fornecedor.](imagens/buscar-reserva.png)
 
 **A busca encontrou uma venda.** Cada cartão representa uma venda. No cartão encontrado, clique em **Editar** e compare o localizador, o hotel, as datas e o viajante com a confirmação.
 
@@ -51,9 +51,9 @@ Se for a mesma, avise que a hospedagem já existe e encerre a criação. Se for 
 
 No painel de **Vendas**, clique em **Nova venda** para abrir um cadastro em branco. Confira **Data da venda** e **Consultor**. No campo **Selecione o item de venda**, escolha **Diária de hospedagem**. O PaxPro exibe os campos do hotel e a seção **Viajante**. A venda fica em rascunho até a confirmação em **Salvar venda**.
 
-![Ação que abre uma venda do zero.](imagens/criar-venda-hospedagem/nova-venda.png)
+![Ação que abre uma venda do zero.](imagens/nova-venda.png)
 
-![Produto que abre os campos da estadia.](imagens/criar-venda-hospedagem/produto.png)
+![Produto que abre os campos da estadia.](imagens/produto.png)
 
 ## 3. Preencher os dados da hospedagem
 
@@ -65,7 +65,7 @@ No painel de **Vendas**, clique em **Nova venda** para abrir um cadastro em bran
 | **Acomodação**, **Categoria** e **Regime** | Selecione o tipo de quarto, a categoria e o plano de alimentação da confirmação. |
 | Horários e **Serviços inclusos** | Preencha os detalhes presentes na confirmação. No teste, esses campos puderam ficar em branco. |
 
-![De 10 a 13 de janeiro, o PaxPro calculou três diárias.](imagens/criar-venda-hospedagem/datas-e-diarias.png)
+![De 10 a 13 de janeiro, o PaxPro calculou três diárias.](imagens/datas-e-diarias.png)
 
 **Se a saída estiver ausente**, peça a data e aguarde. Ao selecionar a entrada, o PaxPro pode copiar a mesma data para a saída. **Se dois cadastros parecerem corretos**, mantenha a ficha em rascunho até identificar qual usar.
 
@@ -73,7 +73,7 @@ No painel de **Vendas**, clique em **Nova venda** para abrir um cadastro em bran
 
 Na seção **Viajante**, preencha **Nome** e **Sobrenome** como constam na confirmação. Releia os cadastros selecionados, as datas, o localizador e os totais antes de salvar. Uma divergência volta para quem conhece a reserva.
 
-![Nome e sobrenome do viajante fictício usado no teste.](imagens/criar-venda-hospedagem/viajante.png)
+![Nome e sobrenome do viajante fictício usado no teste.](imagens/viajante.png)
 
 **Responsável pela compra.** No teste, o PaxPro exibiu o hóspede também como comprador ao reabrir a venda. Confira o comprador quando houver uma indicação no documento. A regra de perguntar automaticamente à agência quando só consta o hóspede ainda está em aberto.
 
@@ -85,17 +85,17 @@ Em modo **rascunho**, termine na revisão. Se quiser descartar a ficha, clique e
 
 Em modo **gravar**, clique em **Salvar venda**. O PaxPro avisa que salvar resultará no fechamento da venda. Confira que é a ficha certa e clique em **Ok**. Aguarde **Venda salva com sucesso** e anote o número atribuído.
 
-![Botão que inicia a gravação e abre o aviso de fechamento.](imagens/criar-venda-hospedagem/salvar-venda.png)
+![Botão que inicia a gravação e abre o aviso de fechamento.](imagens/salvar-venda.png)
 
 ## 6. Reabrir e conferir o que ficou gravado
 
 Depois de salvar, volte a **Vendas → Buscar Venda**. Desta vez, a consulta serve para confirmar a gravação. Deixe apenas **No. Venda** preenchido com o número atribuído pelo PaxPro. Clique em **Buscar Vendas**, confira o número no cartão e abra **Editar** para reabrir a venda.
 
-![Cartão encontrado na busca pela venda fictícia.](imagens/criar-venda-hospedagem/venda-encontrada.png)
+![Cartão encontrado na busca pela venda fictícia.](imagens/venda-encontrada.png)
 
 Compare os 12 campos: fornecedor, hotel, emissão, reserva, entrada, saída, diárias, acomodação, categoria, regime, nome e sobrenome. Confira também quem aparece como **Responsável pela compra**. Registre o número da venda e eventuais diferenças.
 
-![Localizador na ficha reaberta da venda 127.](imagens/criar-venda-hospedagem/reserva-reaberta.png)
+![Localizador na ficha reaberta da venda 127.](imagens/reserva-reaberta.png)
 
 ## Se a gravação ficar incerta
 
@@ -117,4 +117,4 @@ O viajante era **Teste Hospedagem**. A acomodação era **Double**, a categoria 
 
 Após **Salvar venda → Ok**, o PaxPro atribuiu o número **127**. A busca pelo localizador retornou um único cartão. A busca pelo número encontrou a mesma venda. Os 12 campos conferiram após a reabertura. O teste validou a operação na interface via Playwright. A extração do e-mail por IA e o aviso automático de dado ausente seguem por implementar.
 
-[Registro do teste e do ensaio com a saída ausente](fluxos/criar-venda-hospedagem.md) · [Guia dos campos de hospedagem](../paxpro/vendas/hospedagem.md)
+[Evidências dos testes de criação no SDD](../../specs/hospedagem-paxpro.md#testes-de-demo-01) · [Guia dos campos de hospedagem](../../paxpro/vendas/hospedagem.md)

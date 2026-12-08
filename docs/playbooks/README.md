@@ -15,7 +15,7 @@ flowchart TD
 
 ## 1. Desenhar a rotina
 
-Abrir um rascunho em `docs/playbooks/fluxos/<nome-da-operacao>.md`, com o estado **Em revisão**. Dar um nome que diga o que acontece no sistema. **Preparar o formulário**, **salvar a venda** e **cancelar a venda** têm resultados diferentes.
+Começar o guia em `docs/playbooks/<nome-da-operacao>/<nome-da-operacao>.md`, com o estado **Em revisão**. Dar um nome que diga o que acontece no sistema. **Preparar o formulário**, **salvar a venda** e **cancelar a venda** têm resultados diferentes.
 
 O rascunho reúne cinco informações.
 
@@ -27,7 +27,7 @@ O rascunho reúne cinco informações.
 
 ## 2. Confirmar o fluxo
 
-Comparar cada passo do desenho com a fonte disponível. A tabela abaixo mostra como registrar a revisão no próprio rascunho.
+Comparar cada passo do desenho com a fonte disponível. Registrar a data, o cenário, a fonte, o resultado observado e os limites junto ao requisito na especificação em `docs/specs/`. Vincular o guia à seção correspondente. A tabela abaixo mostra o formato.
 
 | Passo ou decisão | O que deve acontecer | Evidência e data | O que falta confirmar |
 | --- | --- | --- | --- |
@@ -45,13 +45,13 @@ Use este pedido com o rascunho confirmado.
 
 > Use a playbook-creator, no formato SOP, para transformar este fluxo confirmado em um playbook Markdown do PaxPro. Preserve a ordem, os responsáveis, os rótulos da interface e as decisões aprovadas. Inclua as entradas e suas origens, o fluxograma, os passos, as exceções, os efeitos da operação, um exemplo com dados fictícios e o critério observável de conclusão. Mantenha as referências e a data da confirmação. Se encontrar uma lacuna que mude o procedimento, indique o ponto para nova revisão.
 
-Antes de publicar, percorrer o exemplo usando o texto e o diagrama. Conferir se ambos levam ao mesmo resultado em cada caminho aprovado. Publicar em `docs/playbooks/<nome-da-operacao>.md` e colocar o link no índice desta página. Aproveitar o rascunho para a versão final e preservar nele as evidências da confirmação. Se o PaxPro mudar uma etapa, reabrir a revisão daquele trecho e registrar o que foi reconfirmado.
+Antes de publicar, percorrer o exemplo usando o texto e o diagrama. Conferir se ambos levam ao mesmo resultado em cada caminho aprovado. Publicar o guia na mesma pasta em que foi iniciado. Manter ali os três formatos com o nome da operação (`.md`, `.sop.md` e `.docx`) e as capturas em `imagens/`. Incluir no índice os links para o procedimento e para os resultados observados no SDD. Se o PaxPro mudar uma etapa, reabrir a revisão daquele trecho e registrar o que foi reconfirmado.
 
 ## Índice das rotinas
 
 | Rotina | O que já sabemos | O que precisa de confirmação |
 | --- | --- | --- |
-| Criar uma venda de hospedagem · [Word](criar-venda-hospedagem.docx) · [Markdown](criar-venda-hospedagem.md) · [SOP para agentes](criar-venda-hospedagem.sop.md) | A venda 127 confirmou o fluxo sem valor. Quatro agentes criaram as vendas 128 a 131 com tarifa e conferiram os 12 campos na reabertura. [Resultados dos testes](fluxos/criar-venda-hospedagem.md) | Incorporar ao SOP a entrada da tarifa, a conferência do comprador e as respostas observadas após salvar. Definir o que fazer quando a confirmação omite o comprador. Implementar e testar a leitura da confirmação e o aviso de dados faltantes. |
-| Cancelar uma venda de teste · [Word](cancelar-venda-de-teste.docx) · [Markdown](cancelar-venda-de-teste.md) · [SOP para agentes](cancelar-venda-de-teste.sop.md) | Na venda 127, os dois financeiros estavam sem títulos. Após remover o viajante, cancelar a hospedagem e salvar, a busca pelo número mostrou **CANCELADA** no cartão. [Fluxo e evidências](fluxos/cancelar-venda-de-teste.md) | O caso com títulos, baixas ou vários itens permanece em revisão. O SOP cobre uma hospedagem de teste com um viajante. |
+| Criar uma venda de hospedagem · [Word](criar-venda-hospedagem/criar-venda-hospedagem.docx) · [Markdown](criar-venda-hospedagem/criar-venda-hospedagem.md) · [SOP para agentes](criar-venda-hospedagem/criar-venda-hospedagem.sop.md) | A venda 127 confirmou o fluxo sem valor. Quatro agentes criaram as vendas 128 a 131 com tarifa e conferiram os 12 campos na reabertura. [Resultados dos testes](../specs/hospedagem-paxpro.md#testes-de-demo-01) | Incorporar ao SOP a entrada da tarifa, a conferência do comprador e as respostas observadas após salvar. Definir o que fazer quando a confirmação omite o comprador. Implementar e testar a leitura da confirmação e o aviso de dados faltantes. |
+| Cancelar uma venda de teste · [Word](cancelar-venda-de-teste/cancelar-venda-de-teste.docx) · [Markdown](cancelar-venda-de-teste/cancelar-venda-de-teste.md) · [SOP para agentes](cancelar-venda-de-teste/cancelar-venda-de-teste.sop.md) | Na venda 127, os dois financeiros estavam sem títulos. Após remover o viajante, cancelar a hospedagem e salvar, a busca pelo número mostrou **CANCELADA** no cartão. [Resultado do teste](../specs/hospedagem-paxpro.md#teste-de-demo-02) | O caso com títulos, baixas ou vários itens permanece em revisão. O SOP cobre uma hospedagem de teste com um viajante. |
 
 Se a conta da Gil precisa permanecer sem registros fictícios, o teste completo de **criar, salvar, reabrir e cancelar** deve ocorrer em uma conta de testes. Na conta da agência, podemos demonstrar o preenchimento até a revisão e sair do rascunho antes de salvar.

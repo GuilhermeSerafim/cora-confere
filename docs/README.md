@@ -10,7 +10,7 @@ Registre decisões internas pelo conteúdo e pela data, sem atribuição pessoal
 | [Especificações](specs/hospedagem-paxpro.md) | Uma especificação por rotina, com escopo, ator, entrada, resultado esperado, origem da regra, exceções e cenários verificáveis. | Antes de implementar uma mudança de comportamento. Ao testar, acrescente o resultado observado e a data ou o link para o teste. Identifique separadamente o aceite de Gil. |
 | [Decisões de arquitetura](adr/0001-extrair-confirmacao-com-ia.md) | Um ADR numerado por escolha técnica com consequências duradouras. Registre estado, contexto, alternativas, decisão, consequências e requisitos afetados. | Quando houver uma escolha a explicar. Se ela mudar depois de aceita, registre o novo ADR e vincule os dois pelo estado de substituição. |
 | [Manual de Vendas do PaxPro](paxpro/vendas/README.md) | Caminhos, campos, resultados dos testes de interface e limites da observação. | Ao verificar uma tela ou comportamento que afete a rotina. |
-| [Como criar e confirmar os playbooks](playbooks/README.md) | Fluxos em revisão, evidências e instruções para usar a playbook-creator. | Ao mapear uma rotina, confirmar seus caminhos ou publicar um procedimento. |
+| [Como criar e confirmar os playbooks](playbooks/README.md) | Guia, SOP para agentes, versão Word e capturas de cada operação. O índice aponta para os resultados dos testes na especificação. | Ao mapear uma rotina, confirmar seus caminhos ou publicar um procedimento. |
 
 O [resumo da descoberta](context/perguntas-e-resultados.md) registra o combinado com Gil e os minutos correspondentes da reunião. Na pasta local `docs/context/`, `meet-descoberta-gil.txt` contém a transcrição integral e `gil-travel-paxpro.md` reúne as hipóteses anteriores à reunião.
 

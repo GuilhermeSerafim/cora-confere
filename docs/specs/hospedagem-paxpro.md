@@ -6,8 +6,8 @@
 
 | Fluxo | Critério de aceite da demonstração | Evidência e verificação pendente |
 | --- | --- | --- |
-| **DEMO-01 · Criar a venda com uma hospedagem** | A pessoa cola uma confirmação fictícia, confere os dados extraídos e aprova. Para uma reserva nova, a ferramenta grava a venda uma vez, reabre a ficha e mostra o número atribuído. | Agentes usando o SOP e Playwright criaram e reabriram as vendas 128 a 131. Os 12 campos de hospedagem e viajante e o valor coincidiram em cada ficha. Falta testar a sequência completa no aplicativo, desde a leitura do texto por IA até a aprovação e a conferência final. [Registro dos quatro testes](../playbooks/fluxos/criar-venda-hospedagem.md) · [ADR da extração](../adr/0001-extrair-confirmacao-com-ia.md) |
-| **DEMO-02 · Cancelar a mesma venda de teste** | Para uma hospedagem com um viajante e sem títulos financeiros, a busca pelo número volta a mostrar o mesmo cartão com **CANCELADA** após a gravação. | Na venda 127, criada anteriormente para o teste, esse resultado foi observado em 08/12/2026. Ela tinha valor zero. O caminho com títulos permanece em revisão. [Registro da execução](../playbooks/fluxos/cancelar-venda-de-teste.md) · [Procedimento de cancelamento](../playbooks/cancelar-venda-de-teste.md) |
+| **DEMO-01 · Criar a venda com uma hospedagem** | A pessoa cola uma confirmação fictícia, confere os dados extraídos e aprova. Para uma reserva nova, a ferramenta grava a venda uma vez, reabre a ficha e mostra o número atribuído. | Agentes usando o SOP e Playwright criaram e reabriram as vendas 128 a 131. Os 12 campos de hospedagem e viajante e o valor coincidiram em cada ficha. Falta testar a sequência completa no aplicativo, desde a leitura do texto por IA até a aprovação e a conferência final. [Registro dos quatro testes](#testes-de-demo-01) · [ADR da extração](../adr/0001-extrair-confirmacao-com-ia.md) |
+| **DEMO-02 · Cancelar a mesma venda de teste** | Para uma hospedagem com um viajante e sem títulos financeiros, a busca pelo número volta a mostrar o mesmo cartão com **CANCELADA** após a gravação. | Na venda 127, criada anteriormente para o teste, esse resultado foi observado em 08/12/2026. Ela tinha valor zero. O caminho com títulos permanece em revisão. [Registro da execução](#teste-de-demo-02) · [Procedimento de cancelamento](../playbooks/cancelar-venda-de-teste/cancelar-venda-de-teste.md) |
 
 **Busca inicial da demonstração.** Gil cola a confirmação. A ferramenta prepara a busca na conta da agência, remove eventuais filtros restritivos e consulta uma única vez pelo localizador. Se a consulta terminar com zero vendas, abre o rascunho de uma nova hospedagem. Se a consulta falhar, mantém o lançamento em pausa. Depois de salvar, busca pelo número atribuído para conferir a gravação. A demonstração de cancelamento usa essa mesma venda de teste.
 
@@ -15,7 +15,45 @@
 
 **Aceite quando há dúvida.** A pessoa consegue decidir pela descrição da hospedagem, mesmo sem conhecer o número da venda. Quando uma data diverge, vê a data do e-mail e a do PaxPro e pode indicar que é a mesma hospedagem, que é outra ou que vai conferir depois. Para várias opções, vê o que as distingue e pode indicar que nenhuma corresponde. Adiar mantém o lançamento pendente. Identificar a reserva preserva a venda existente. A busca foi observada no teste da venda 127. As mensagens e decisões na interface da ferramenta ainda precisam ser implementadas e testadas.
 
-A planilha mensal fica fora da demonstração. A extração da confirmação por IA segue por implementar. Os itens abaixo preservam a proposta anterior, discutida para uma venda já existente.
+A planilha mensal fica fora da demonstração. A extração da confirmação por IA segue por implementar. A proposta apresentada na reunião para uma venda já existente está registrada após as evidências.
+
+## Evidências de execução no PaxPro
+
+### Testes de DEMO-01
+
+| Data e cenário | Resultado observado |
+| --- | --- |
+| 07/12/2026 · Dois rascunhos com a reserva fictícia `DEMO-HOSP-0712` | Ao selecionar 10/01/2027 como entrada, o PaxPro repetiu a data na saída. Com a saída confirmada em 13/01, calculou três diárias. Sem saída na confirmação, a tela manteve 10/01 e deixou as diárias em branco. Ambos os rascunhos foram descartados. Na busca de hotel, o nome completo chegou a expirar e a busca por prefixo permitiu selecionar o cadastro correto. |
+| 07/12/2026 · Venda fictícia 127, sem tarifa | A busca inicial pelo localizador `TESTE-HOSP-0712-2304` retornou zero cartões. O PaxPro pediu confirmação de fechamento ao salvar. Depois, tanto a busca pelo localizador quanto pelo número encontrou a venda 127. Na ficha reaberta, os 12 campos conferiram, os totais estavam zerados e o primeiro viajante apareceu como comprador. [Captura da reserva reaberta](../playbooks/criar-venda-hospedagem/imagens/reserva-reaberta.png) |
+
+Em 08/12/2026, quatro agentes receberam confirmações fictícias diferentes e usaram o mesmo SOP da revisão `1757cd6`, cada um em sua sessão de Playwright. Cada reserva tinha uma hospedagem, um viajante identificado como comprador e uma tarifa para a estadia inteira, sem taxas nem desconto. A busca inicial retornou zero cartões em cada caso. Depois de um clique em **Salvar venda**, os agentes reabriram as fichas e conferiram fornecedor, hotel, emissão, localizador, entrada, saída, diárias, acomodação, categoria, regime, nome e sobrenome. Também conferiram título, comprador e valores. Uma busca independente por cada localizador retornou exatamente um cartão com o número esperado.
+
+| Venda | Título do teste | Localizador | Estadia em 2027 | Diárias | Total bruto e líquido |
+| --- | --- | --- | --- | ---: | ---: |
+| 128 | TESTE AZALEIA | `TST-0812-A3E500` | 15 a 17 de fevereiro | 2 | R$ 840,00 |
+| 129 | TESTE BROMELIA | `TST-0812-B3E500` | 3 a 6 de março | 3 | R$ 1.275,00 |
+| 130 | TESTE CAMELIA | `TST-0812-C3E500` | 21 a 22 de abril | 1 | R$ 369,90 |
+| 131 | TESTE DALIA | `TST-0812-D3E500` | 5 a 9 de maio | 4 | R$ 1.560,00 |
+
+Os quatro registros somaram **R$ 4.044,90** em valores fictícios. A rodada terminou sem cobrança, recebimento ou pagamento. [Procedimento de criação](../playbooks/criar-venda-hospedagem/criar-venda-hospedagem.md) · [SOP usado nos quatro testes, revisão 1757cd6](https://github.com/GuilhermeSerafim/gil-agencia-viagens/blob/1757cd6ada12331e558e1e2a00aa0f492c9875d6/docs/playbooks/criar-venda-hospedagem.sop.md)
+
+- **Título e tarifa.** Os agentes localizaram o título no cabeçalho e a tarifa em **Viajante → Recebimento → Tarifa (BRL)**.
+- **Comprador.** Nas vendas 128 e 130, a ajuda do campo explicou que o primeiro viajante do primeiro item seria selecionado se o campo ficasse vazio. Na venda 129, a busca por sobrenome não encontrou cadastro. O operador autorizou deixar o campo vazio e o comprador esperado apareceu na reabertura. Essa foi a única intervenção sobre o preenchimento. Dois agentes também reconfirmaram a autorização para o teste.
+- **Datas e gravação.** Na venda 130, digitar a saída repôs a data de entrada. Selecioná-la no calendário produziu a diária correta. Nas vendas 129 e 130 apareceu um **OK** transitório. Todos os números foram atribuídos após um único clique em **Salvar venda**.
+
+**Ainda por verificar no produto:** extração de uma confirmação real, revisão e aprovação na tela da ferramenta, aviso de dado ausente ou reserva já cadastrada e tratamento de comprador diferente do viajante. A aceitação da rotina pela agência continua pendente.
+
+### Teste de DEMO-02
+
+Em 08/12/2026, a busca por número identificou a venda **127 — TESTE HOSPEDAGEM**, com uma hospedagem, um viajante, localizador `TESTE-HOSP-0712-2304` e valor de R$ 0,00. A transcrição foi comparada com a execução na conta da agência. [Aula de cancelamento](../context/cancelamento-de-vendas.txt) · [Procedimento de cancelamento](../playbooks/cancelar-venda-de-teste/cancelar-venda-de-teste.md)
+
+| Trecho da aula | Resultado na venda 127 |
+| --- | --- |
+| 00:17–00:45 · Conferência financeira | **Financeiro Cliente** no cartão abriu o sumário sem linhas e com **Total de títulos 0,00**. O atalho no rodapé da ficha e a troca para **Pagamento Fornecedor Agência** pediram para salvar e fechar. O primeiro aviso foi dispensado. A troca para o fornecedor foi confirmada e gravou a venda antes das remoções. O resumo do fornecedor mostrou **Títulos 0,00** e nenhuma linha para a reserva. |
+| 00:58–01:25 · Viajante, produto e gravação | Após remover o viajante, o nome continuou visível com **Contato desabilitado, reabilitar?**. Ao cancelar o produto, o comando mudou para **Reabrir**. O salvamento final pediu confirmação de fechamento e exibiu **Venda salva com sucesso.** |
+| 00:03–00:15 e 01:26–01:32 · Histórico | Uma nova busca por número retornou um único cartão cinza, com o mesmo número, título e status **CANCELADA**. [Captura do cartão após o teste](../playbooks/cancelar-venda-de-teste/imagens/venda-cancelada.png) |
+
+**Limite do teste.** A aula menciona **Pago** e a lixeira dos títulos. A transcrição entre 00:34 e 00:39 é ambígua sobre a baixa. Como a venda 127 não tinha títulos, seguem em aberto a ordem da baixa e da exclusão, o efeito nas parcelas e os casos com vários produtos ou viajantes. O cancelamento verificado foi o do registro no PaxPro. Pedidos ao hotel e devoluções de dinheiro são operações separadas.
 
 ## Proposta apresentada na reunião · revisão de 07/12/2026
 
