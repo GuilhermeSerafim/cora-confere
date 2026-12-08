@@ -6,7 +6,7 @@ Registre decisões internas pelo conteúdo e pela data, sem atribuição pessoal
 
 | Local | O que registrar | Quando atualizar |
 | --- | --- | --- |
-| [Perguntas para Gil e resultados da rotina](context/perguntas-e-resultados.md) | O que a call e o PaxPro mostram, o ganho que Gil procura e como medi-lo. | Na demonstração, ao combinar a meta e ao medir o resultado do piloto. |
+| [Perguntas para Gil e resultados da rotina](context/perguntas-e-resultados.md) | O que a call e o PaxPro mostram, o ganho que Gil procura e como medi-lo. | Em conversa posterior sobre o fechamento e ao medir o resultado do piloto. |
 | [Especificações](specs/hospedagem-paxpro.md) | Uma especificação por rotina, com escopo, ator, entrada, resultado esperado, origem da regra, exceções e cenários verificáveis. | Antes de implementar uma mudança de comportamento. Ao testar, acrescente o resultado observado e a data ou o link para o teste. Identifique separadamente o aceite de Gil. |
 | [Decisões de arquitetura](adr/0001-extrair-confirmacao-com-ia.md) | Um ADR numerado por escolha técnica com consequências duradouras. Registre estado, contexto, alternativas, decisão, consequências e requisitos afetados. | Quando houver uma escolha a explicar. Se ela mudar depois de aceita, registre o novo ADR e vincule os dois pelo estado de substituição. |
 | [Manual de Vendas do PaxPro](paxpro/vendas/README.md) | Caminhos, campos, resultados dos testes de interface e limites da observação. | Ao verificar uma tela ou comportamento que afete a rotina. |

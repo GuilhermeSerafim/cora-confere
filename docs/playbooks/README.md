@@ -39,7 +39,7 @@ Submeter o desenho à revisão antes de publicar. Registrar a data e quais camin
 
 ## 3. Aplicar a playbook-creator e publicar
 
-Usar o formato **SOP** da skill, o procedimento passo a passo para uma tarefa recorrente. Neste projeto, o resultado é **um Markdown por operação**. A entrada da skill é o fluxo já confirmado, acompanhado das fontes e do registro da revisão. [Instruções da playbook-creator](https://github.com/DataSift-Ty-Personal/SiftStack/blob/main/skills/playbook-creator/SKILL.md) · [Modelo de SOP](https://github.com/DataSift-Ty-Personal/SiftStack/blob/main/skills/playbook-creator/references/sop-template.md)
+Usar o formato **SOP** da skill, o procedimento passo a passo para uma tarefa recorrente. Manter uma fonte Markdown por operação. Para leitura, gerar o Word a partir dela. Para execução assistida, manter o arquivo `.sop.md` e validá-lo com o script da skill. A entrada é o fluxo conferido, com as fontes e o registro do teste. [Instruções da playbook-creator](https://github.com/DataSift-Ty-Personal/SiftStack/blob/main/skills/playbook-creator/SKILL.md) · [Modelo de SOP](https://github.com/DataSift-Ty-Personal/SiftStack/blob/main/skills/playbook-creator/references/sop-template.md)
 
 Use este pedido com o rascunho confirmado.
 
@@ -51,7 +51,7 @@ Antes de publicar, percorrer o exemplo usando o texto e o diagrama. Conferir se 
 
 | Rotina | O que já sabemos | O que precisa de confirmação |
 | --- | --- | --- |
-| [Criar uma venda de hospedagem — em revisão](fluxos/criar-venda-hospedagem.md) | Dois rascunhos mostraram como o PaxPro sugere a saída. A venda 127 confirmou a gravação e a reabertura do caso completo. O PaxPro também exibiu o viajante como comprador. | Implementar a validação dos dados e a mensagem de pendência. Confirmar com Gil quando abre uma venda do zero e como identifica o comprador. |
+| Criar uma venda de hospedagem · [Word](criar-venda-hospedagem.docx) · [Markdown](criar-venda-hospedagem.md) · [SOP para agentes](criar-venda-hospedagem.sop.md) | Procedimento publicado em 08/12/2026. A venda 127 confirmou os 12 campos após a reabertura. [Registro do teste](fluxos/criar-venda-hospedagem.md) | Definir a regra automática para comprador ausente. Implementar e testar a leitura da confirmação e o aviso de dados faltantes. |
 | Cancelar uma venda de teste | A aula orienta conferir e tratar os títulos financeiros (00:17–00:45), remover viajantes e cancelar todos os produtos (00:58–01:25). Após salvar, o cartão permanece no histórico, cinza, com o status **Cancelada** (01:26–01:32). [Transcrição da aula](../context/cancelamento-de-vendas.txt) | Desenhar os caminhos com e sem títulos e conferir o resultado. O botão **Remover Viajante** apareceu na venda 127 reaberta com um viajante. O teste de criação terminou antes de acionar esse controle. [Observação no rascunho](../paxpro/vendas/nova-venda.md#viajante-contato-e-valores) |
 
 Se a conta da Gil precisa permanecer sem registros fictícios, o teste completo de **criar, salvar, reabrir e cancelar** deve ocorrer em uma conta de testes. Na conta da agência, podemos demonstrar o preenchimento até a revisão e sair do rascunho antes de salvar.

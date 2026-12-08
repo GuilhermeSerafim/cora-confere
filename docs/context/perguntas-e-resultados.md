@@ -14,7 +14,7 @@
 
 **Demonstração e contratação.** A proposta da demonstração é colar a confirmação, informar o número da venda e revisar os dados preenchidos. Gil aceitou ver a demonstração gratuita. O preço apresentado para uma rotina foi de R$ 2.500, metade na contratação e metade na entrega, com aprovação humana e possibilidade de automação posterior. Gil pediu para ver o projeto. A contratação e os ganhos operacionais continuam em aberto. (Call, 13:57–15:17 e 16:44–19:35)
 
-## Três perguntas para a demonstração
+## Perguntas para uma conversa posterior sobre o fechamento mensal
 
 1. **“Gil, pensa na última hospedagem que você vendeu. Quando chegou a confirmação do hotel, o que você fez com aquele e-mail?”** Seguir o caso que Gil contar. A hospedagem entrou no PaxPro? Quem lançou? Entrou na planilha enviada à Denise? Como? Se Gil disser que paga alguém pelo lançamento, perguntar como é feita a cobrança e se o valor mudaria com a automação.
 2. **“Se hotel, entrada, saída e número da reserva já estivessem preenchidos e conferidos no PaxPro, qual passo você pularia nesse exemplo? O que ainda precisaria fazer para mandar a planilha à Denise?”** Identificar se o lançamento no PaxPro evita alguma digitação para o fechamento mensal.
@@ -32,4 +32,4 @@ Para estimar **horas liberadas por mês**, multiplicar os casos elegíveis por m
 
 | Resultado escolhido por Gil | Período e valor antes | Meta combinada | Período e valor depois | Evidência |
 | --- | --- | --- | --- | --- |
-| A definir na demonstração | A medir | A combinar | A medir no piloto | Exemplo da venda ou contagem usada na comparação |
+| A definir com a agência | A medir | A combinar | A medir no piloto | Exemplo da venda ou contagem usada na comparação |

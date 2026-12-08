@@ -1,10 +1,17 @@
 # Demonstração de lançamento de hospedagem no PaxPro
 
-**Revisão de 07/12/2026 · Escopo da demonstração e proposta de entrega**
+## Escopo da demonstração · 08/12/2026
+
+1. **Criar a venda com uma hospedagem.** Partir de uma confirmação fictícia, conferir os dados, salvar e reabrir a venda pelo número atribuído. O caminho da interface foi testado com a venda 127. [Procedimento de criação](../playbooks/criar-venda-hospedagem.md)
+2. **Cancelar a venda de teste.** O resultado esperado é localizar a mesma venda no histórico com o estado **Cancelada**. O treinamento descreve esse caminho. A execução prática continua pendente. [Fontes do cancelamento](../playbooks/README.md#índice-das-rotinas)
+
+A planilha mensal fica fora da demonstração. A extração da confirmação por IA segue por implementar. Os itens abaixo preservam a proposta anterior, discutida para uma venda já existente.
+
+## Proposta apresentada na reunião · revisão de 07/12/2026
 
 Gil quer reduzir o trabalho de copiar dados de vendas que chegam por e-mail. A pergunta da demo é se ela consegue usar uma confirmação de hospedagem para preencher uma venda existente no PaxPro e conferir os dados antes de salvar. O prazo combinado na reunião para o envio da demonstração gratuita foi domingo, 06/12. A contratação depende da avaliação de Gil. [Call de descoberta, 02:49–04:25, 13:57–15:34 e 17:41–19:35](../context/perguntas-e-resultados.md#o-que-já-sabemos)
 
-## Fluxo a demonstrar
+### Fluxo proposto para uma venda existente
 
 | Regra | Comportamento esperado | Origem |
 | --- | --- | --- |
@@ -16,7 +23,7 @@ A demo começa com texto colado e cobre uma hospedagem em uma venda de teste. In
 
 A decisão de usar IA para extrair os campos de H01 está registrada no [ADR 0001](../adr/0001-extrair-confirmacao-com-ia.md). A implementação está pendente.
 
-## Demonstração gratuita e implementação paga
+### Condições comerciais apresentadas
 
 **Condição apresentada na reunião.** Gil vê a demonstração gratuitamente e decide depois se quer contratar a rotina. A proposta foi de R$ 2.500 por rotina, com R$ 1.250 na contratação e R$ 1.250 na entrega. O valor total inclui o modo com aprovação e o modo autônomo. Gil achou o preço justo e pediu para ver o projeto. A contratação continua em aberto. [Reunião, 14:52–15:34 e 16:44–19:14](../context/perguntas-e-resultados.md#o-que-já-sabemos)
 
@@ -27,7 +34,7 @@ A decisão de usar IA para extrair os campos de H01 está registrada no [ADR 000
 
 **Decisão a tomar na demo.** Confirmar se a venda normalmente já existe quando chega a confirmação. Se o trabalho real começar em **Nova venda**, redefinir a rotina e seus critérios de entrega antes de confirmar a contratação. Combinar também quais casos podem ser salvos automaticamente. Os exemplos e critérios acima ainda dependem de acordo com Gil.
 
-## Como verificar
+### Cenários da proposta anterior
 
 Usar dados fictícios. O número de venda deve corresponder a uma venda de teste identificada para a demonstração.
 
@@ -38,7 +45,7 @@ Usar dados fictícios. O número de venda deve corresponder a uma venda de teste
 | Datas divergentes · H03 | Usar uma venda de teste com entrada em 11/01/2027 e uma confirmação com entrada em 10/01/2027. | Gil vê qual data veio de cada fonte e escolhe qual manter antes de salvar. |
 | Venda não localizada · H02 | Informar um número inexistente. | A ferramenta informa que não localizou a venda. Nenhuma outra venda recebe os dados. |
 
-## Evidência e decisões em aberto
+### Evidências e questões da proposta anterior
 
 - **Observado em 04/12:** busca por número com e sem correspondência, abertura de um item de hospedagem existente, sugestão de hotel em formulário novo e cálculo de três diárias para 10–13/01/2027. Os campos e o comportamento do calendário estão no [guia de hospedagem do PaxPro](../paxpro/vendas/hospedagem.md).
 - **Antes da demo:** implementar o fluxo, identificar uma venda de teste e executar os cenários acima. A inspeção da interface cobre etapas isoladas. Os quatro cenários do produto completo continuam pendentes.
