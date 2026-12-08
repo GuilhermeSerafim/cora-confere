@@ -6,10 +6,13 @@ Use este procedimento quando a agência já vendeu a hospedagem e precisa criar 
 
 **Concluído quando** a busca encontra a venda pelo número atribuído, a ficha reabre e os dados da hospedagem conferem com a confirmação.
 
+**Se a hospedagem já estiver cadastrada**, a ferramenta encerra a tentativa de criação e mostra à pessoa que iniciou o lançamento o número da venda existente.
+
 ```mermaid
 flowchart LR
-  A["Buscar a reserva"] --> B{"Já existe?"}
-  B -->|Sim ou dúvida| C["Conferir o registro"]
+  A["Buscar e conferir a reserva"] --> B{"Já existe?"}
+  B -->|Sim| C["Avisar e mostrar o nº da venda"]
+  B -->|Dúvida| G["Pedir conferência"]
   B -->|Não| D["Preencher a hospedagem"]
   D --> E["Revisar e salvar"]
   E --> F["Reabrir e conferir"]
@@ -32,7 +35,13 @@ Abra **Vendas → Buscar Venda**. Digite o código do fornecedor em **Reserva/Lo
 
 ![Filtro usado para buscar a confirmação do fornecedor.](imagens/criar-venda-hospedagem/buscar-reserva.png)
 
-Se aparecer um cartão, confira reserva, hotel, datas e viajante. Se for a mesma hospedagem, anote o número existente e encerre a criação. Se houver dúvida, peça que a agência identifique a venda. Com zero cartões, confira o código e os filtros antes de abrir a ficha.
+Se aparecer um cartão, abra a ficha e compare o localizador, o hotel, as datas e o viajante com a confirmação.
+
+**Mesma hospedagem confirmada.** Mostre o resultado a quem iniciou o lançamento. Por exemplo, se o registro encontrado for o 127, exiba “Esta hospedagem já está cadastrada na venda nº 127 do PaxPro. Nenhuma nova venda foi criada.” Use o número encontrado na consulta e encerre o fluxo aqui.
+
+**Correspondência incerta.** Mostre os números das vendas candidatas e peça que a pessoa identifique a correta. Aguarde a resposta antes de continuar.
+
+**Zero cartões.** Confira o localizador e os filtros antes de abrir uma nova ficha.
 
 ## 2. Abrir a ficha de hospedagem
 

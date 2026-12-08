@@ -5,6 +5,8 @@
 1. **Criar a venda com uma hospedagem.** Partir de uma confirmação fictícia, conferir os dados, salvar e reabrir a venda pelo número atribuído. O caminho da interface foi testado com a venda 127. [Procedimento de criação](../playbooks/criar-venda-hospedagem.md)
 2. **Cancelar a venda de teste.** O resultado esperado é localizar a mesma venda no histórico com o estado **Cancelada**. O treinamento descreve esse caminho. A execução prática continua pendente. [Fontes do cancelamento](../playbooks/README.md#índice-das-rotinas)
 
+**Aceite da criação quando a hospedagem já existe.** Ao reapresentar a mesma confirmação, a ferramenta busca pelo localizador e confere hotel, datas e viajante. Se identificar a mesma hospedagem, mostra à pessoa que iniciou o lançamento que ela já está cadastrada, informa o número da venda existente e encerra a operação. A busca deve continuar retornando a mesma venda, sem nova gravação. Se a correspondência for incerta, a ferramenta apresenta as vendas candidatas e pede conferência. A busca no PaxPro foi observada no teste da venda 127. O aviso na ferramenta ainda precisa ser implementado e testado.
+
 A planilha mensal fica fora da demonstração. A extração da confirmação por IA segue por implementar. Os itens abaixo preservam a proposta anterior, discutida para uma venda já existente.
 
 ## Proposta apresentada na reunião · revisão de 07/12/2026

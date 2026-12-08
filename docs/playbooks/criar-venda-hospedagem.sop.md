@@ -28,8 +28,9 @@ Read {confirmacao}. Find the supplier's booking reference and the information ne
 **Constraints:**
 
 - You MUST use visible cards to count matches. The message **Sem mais resultados** can appear for both an empty result and a successful match.
-- You MUST open and compare plausible matches by booking, hotel, dates and traveler. On a verified existing sale, report the number and stop creation.
-- You MUST resolve ambiguous matches with the operator. Zero cards allow moving on only after checking the reference and active filters.
+- You MUST open and compare plausible matches by booking reference, hotel, dates and traveler.
+- On a single verified existing match, You MUST display the outcome to the operator who initiated this run, in both modes: “Esta hospedagem já está cadastrada na venda nº {numero_encontrado} do PaxPro. Nenhuma nova venda foi criada.” Replace the placeholder with the actual number from the matching record. Record an existing-sale outcome in the checkpoint and end before opening a new form. The checkpoint alone does not notify the operator.
+- When the match is uncertain, You MUST show the candidate sale numbers to the operator, ask which record corresponds to the booking and pause. Zero cards allow moving on only after checking the reference and active filters.
 - You MUST read any existing checkpoint before starting. If a save was previously attempted, reconcile it using step 6 before another creation.
 - You MUST record the result and stage in `{pasta_execucao}/registro.md`.
 
