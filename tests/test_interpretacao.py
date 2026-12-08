@@ -187,6 +187,9 @@ def test_falha_da_api_e_recuperavel_sem_expor_detalhes(cliente_ia, opcoes):
 
 @pytest.mark.parametrize(("valor", "origem", "linha"), [
     ("840,00", "840,00", "Tarifa total USD 840,00"),
+    ("840,00", "840,00", "Tarifa total USD: 840,00"),
+    ("840,00", "840,00", "Tarifa total (EUR): 840,00"),
+    ("840,00", "840,00", "Tarifa total: 840,00 (USD)"),
     ("R$ 840,00", "R$ 840,00", "Tarifa total R$ 840,001"),
     ("840,00", "840,00", "Taxas R$ 840,00 | Tarifa total USD 840,00"),
     ("840,00", "840,00", "Tarifa total R$ -840,00"),
@@ -202,6 +205,7 @@ def test_tarifa_e_validada_no_texto_completo(cliente_ia, valor, origem, linha):
     ("Hotel Jardim", "Hotel Jardim"),
     ("10/01/2027", "Entrada em 10/01/2027"),
     ("10 de janeiro de 2027", "Entrada em 10 de janeiro de 2027"),
+    ("10/jan/2027", "Entrada em 10/jan/2027"),
     ("10 a 13/01/2027", "Período: 10 a 13/01/2027"),
     ("11/01/2027", "Entrada em 111/01/2027"),
     ("11/01/2027", "Período: 10 a 11/01/2027"),
@@ -218,6 +222,9 @@ def test_data_normalizada_precisa_corresponder_a_origem(cliente_ia, origem, text
     ("10–13/01/2027", "2027-01-10", "2027-01-13"),
     ("10 a 13 de janeiro de 2027", "2027-01-10", "2027-01-13"),
     ("13 de março de 2027", "2027-03-13", None),
+    ("10 jan 2027", "2027-01-10", None),
+    ("10/jan/2027", "2027-01-10", None),
+    ("10-jan.-2027", "2027-01-10", None),
     ("30/01 a 02/02/2027", "2027-01-30", "2027-02-02"),
     ("2027-01-11", "2027-01-11", None),
 ])

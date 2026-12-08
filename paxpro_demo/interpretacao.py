@@ -69,9 +69,12 @@ _MESES = {
         start=1,
     )
 }
+_MESES_ABREVIADOS = {nome[:3]: numero for nome, numero in _MESES.items()}
 _DATA_BR = (
     r"(?P<dia>[0-9]{1,2})(?:(?P<separador>[/.-])(?P<mes>[0-9]{1,2})(?P=separador)"
-    rf"|\s+de\s+(?P<mes_extenso>{'|'.join(_MESES)})\s+de\s+)(?P<ano>[0-9]{{4}})"
+    rf"|\s+de\s+(?P<mes_extenso>{'|'.join(_MESES)})\s+de\s+"
+    rf"|(?:[/.-]|\s+)(?P<mes_abrev>{'|'.join(_MESES_ABREVIADOS)})\.?(?:[/.-]|\s+))"
+    r"(?P<ano>[0-9]{4})"
 )
 _DATA_INDIVIDUAL = re.compile(rf"(?<![\w/])(?:{_DATA_ISO.pattern}|{_DATA_BR})(?![\w/])", re.IGNORECASE)
 _INTERVALO = re.compile(
@@ -80,11 +83,18 @@ _INTERVALO = re.compile(
     re.IGNORECASE,
 )
 _OUTRA_MOEDA = r"(?:USD|EUR|GBP|CAD|AUD|ARS|JPY|CLP|MXN|CNY|CHF|COP|UYU|PEN)"
+_ESPACO_HORIZONTAL = r"[^\S\r\n]*"
+_SEPARADOR_DE_MOEDA = rf"{_ESPACO_HORIZONTAL}(?:[:=]{_ESPACO_HORIZONTAL})?"
 _PREFIXO_INCOMPATIVEL = re.compile(
-    rf"(?:[-−+]|(?:US|CA|AU|HK|NZ)\$|(?<!\w)\$|[€£¥]|(?<!\w){_OUTRA_MOEDA})[^\S\r\n]*$",
+    rf"(?:[-−+]{_ESPACO_HORIZONTAL}|"
+    rf"(?:(?:US|CA|AU|HK|NZ)\$|(?<!\w)\$|[€£¥]|(?<!\w){_OUTRA_MOEDA})"
+    rf"(?:{_ESPACO_HORIZONTAL}\))?{_SEPARADOR_DE_MOEDA})$",
     re.IGNORECASE,
 )
-_SUFIXO_INCOMPATIVEL = re.compile(rf"^[^\S\r\n]*(?:{_OUTRA_MOEDA}\b|[€£¥])", re.IGNORECASE)
+_SUFIXO_INCOMPATIVEL = re.compile(
+    rf"^{_SEPARADOR_DE_MOEDA}(?:\({_ESPACO_HORIZONTAL})?(?:{_OUTRA_MOEDA}\b|[€£¥])",
+    re.IGNORECASE,
+)
 
 
 class ErroInterpretacao(Exception):
@@ -142,7 +152,12 @@ def _validar_fonte(fonte: str, texto: str) -> None:
 
 
 def _data_brasileira(trecho: re.Match[str]) -> date:
-    mes = int(trecho["mes"]) if trecho["mes"] else _MESES[trecho["mes_extenso"].lower()]
+    if trecho["mes"]:
+        mes = int(trecho["mes"])
+    elif trecho["mes_extenso"]:
+        mes = _MESES[trecho["mes_extenso"].lower()]
+    else:
+        mes = _MESES_ABREVIADOS[trecho["mes_abrev"].lower()]
     return date(int(trecho["ano"]), mes, int(trecho["dia"]))
 
 
