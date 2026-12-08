@@ -286,28 +286,40 @@ _MONTANTE = re.compile(
     r"(?P<sufixo>\s*(?:reais|real|BRL)\b)?(?!\w|[,.]\d)", re.I,
 )
 _DIARIA_ANTES = re.compile(r"\b(?:di[áa]rias?|noites?)\s*(?:(?:a|de|por)\s+)?[:=]?\s*$", re.I)
+_PRECO_UNITARIO = re.compile(r"\b(?:di[áa]rias?|noites?)\s+(?:a|de|por)\s*$", re.I)
 _DIARIA_DEPOIS = re.compile(r"^\s*(?:por\s+|/\s*)(?:di[áa]ria|noite)\b", re.I)
 _TOTAL_ANTES = re.compile(
     r"\btotal(?:\s+(?:da|de|do|para\s+[oa])\s+(?:hospedagem|estadia|reserva|per[ií]odo))?\s*[:=]?\s*$", re.I,
 )
-_NOITES = re.compile(r"\b(\d+|uma|duas|tr[eê]s)\s+(?:di[áa]rias?|noites?)\b", re.I)
+_NUMERO_NOITES = r"\d+|uma|duas|tr[eê]s"
+_NOITES = re.compile(rf"\b({_NUMERO_NOITES})\s+(?:di[áa]rias?|noites?)\b", re.I)
+_CAMPO_NOITES = re.compile(
+    rf"\b(?:(?:quantidade|n[úu]mero|qtd\.?)\s+de\s+(?:di[áa]rias?|noites?)\s*[:=]?\s*"
+    rf"|(?:di[áa]rias|noites)\s*[:=]\s*)({_NUMERO_NOITES})\b(?![,.]\d|\s*(?:reais|real|BRL)\b)", re.I,
+)
 _QUANTIDADES = {"uma": 1, "duas": 2, "tres": 3, "três": 3}
 _LIMITE_FINANCEIRO = ("Esta demonstração aceita somente a tarifa total da estadia, sem taxas, descontos "
                       "ou outros componentes financeiros adicionais ou indefinidos.")
 
 
 def _conferir_precos(texto: str, item: Hospedagem) -> None:
-    quantidades = {int(q) if q.isdecimal() else _QUANTIDADES[q] for q in _NOITES.findall(texto.casefold())}
+    texto = texto.casefold()
+    contagens = _CAMPO_NOITES.findall(texto) + _NOITES.findall(texto)
+    quantidades = {int(q) if q.isdecimal() else _QUANTIDADES[q] for q in contagens}
     if item.entrada and item.saida:
         quantidades.add((item.saida - item.entrada).days)
+    if len(quantidades) > 1:
+        raise ErroInterpretacao("Confira a quantidade de diárias e as datas da hospedagem.")
+    texto = _CAMPO_NOITES.sub(" ", texto)
     diarias, totais, sem_rotulo = [], [], []
     for montante in _MONTANTE.finditer(texto):
         antes, depois = texto[:montante.start()], texto[montante.end():]
-        if _DIARIA_ANTES.search(antes) or _DIARIA_DEPOIS.match(depois):
+        tem_moeda = montante["prefixo"] or montante["sufixo"]
+        if _DIARIA_DEPOIS.match(depois) or _PRECO_UNITARIO.search(antes) or (tem_moeda and _DIARIA_ANTES.search(antes)):
             precos = diarias
         elif _TOTAL_ANTES.search(antes):
             precos = totais
-        elif montante["prefixo"] or montante["sufixo"]:
+        elif tem_moeda:
             precos = sem_rotulo
         else:
             continue
@@ -316,7 +328,7 @@ def _conferir_precos(texto: str, item: Hospedagem) -> None:
     if diarias:
         if not totais or item.tarifa_centavos is None:
             raise ErroInterpretacao("Informe a tarifa total da estadia expressamente indicada na confirmação.")
-        if len(quantidades) != 1:
+        if not quantidades:
             raise ErroInterpretacao("Confira a quantidade de diárias e as datas da hospedagem.")
         noites, = quantidades
         if any(preco * noites != item.tarifa_centavos for preco in diarias):

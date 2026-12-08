@@ -149,6 +149,24 @@ def test_diarias_ou_componentes_pendentes_bloqueiam(cliente_ia, precos, extraido
         extrair(cliente_ia, dados, f"R-123 Hotel Jardim Ana 10 a 13/01/2027. {precos}")
 
 
+@pytest.mark.parametrize("contagem", ["Quantidade de diárias: 3", "Número de noites: três",
+                                     "Diárias: 3", "Noites: 3", "Qtd. de diárias: 3"])
+def test_contagem_de_noites_sem_preco_unitario(cliente_ia, contagem):
+    texto = f"R-123 Hotel Jardim Ana 10 a 13/01/2027. {contagem}. Tarifa total da estadia: R$ 840,00."
+    assert extrair(cliente_ia, confirmacao_api(), texto).itens[0].tarifa_centavos == 84000
+
+
+@pytest.mark.parametrize("precos", [
+    "Número de diárias: 2. Tarifa total da estadia: R$ 840,00",
+    "Diárias: duas. Total da hospedagem: R$ 840,00",
+    "Quantidade de noites: 2. Diária: R$ 280. Total: R$ 840,00",
+])
+def test_contagem_de_noites_diverge_das_datas(cliente_ia, precos):
+    texto = "R-123 Hotel Jardim Ana 10 a 13/01/2027. " + precos
+    with pytest.raises(ErroInterpretacao, match="quantidade de diárias"):
+        extrair(cliente_ia, confirmacao_api(), texto)
+
+
 def test_componente_financeiro_identificado_pelo_modelo_bloqueia(cliente_ia):
     dados = confirmacao_api()
     dados["componentes_financeiros"] = [campo("Suplemento sujeito à confirmação")]
