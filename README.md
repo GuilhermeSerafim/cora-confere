@@ -8,6 +8,8 @@ A demonstração abre uma conversa e uma janela do PaxPro. Cole uma confirmaçã
 2. Na primeira configuração, abra `%LOCALAPPDATA%\PaxProDemo` no Explorador. Copie `.env.example` para `.env` e preencha nesse arquivo a conta, o login e a senha do PaxPro, a chave da OpenAI e o nome do modelo com suporte a respostas estruturadas. Se o PC já tem o arquivo preenchido, pode seguir direto para o atalho.
 3. No menu **Iniciar**, abra **PaxPro Demo**. Aguarde a mensagem para colar uma confirmação. O aplicativo usa a internet para acessar o PaxPro e a API de IA. Mantenha o Chromium aberto durante a apresentação.
 
+O instalador 0.1.2 verificado neste PC tem SHA-256 `1F184D0FCC780513CF3301517B1F917F19EE3B8E82EB4359F6A39435437E1765`. O teste pelo atalho preservou a configuração local e usou a API real para revisar três diárias de R$ 280 e interromper um segundo e-mail com taxa municipal de R$ 30. [Resultados e capturas do aplicativo instalado](docs/specs/demonstracao-windows/aceite.md)
+
 ## Apresentar uma reserva
 
 Copie o exemplo abaixo. Para um novo teste, substitua o localizador por um identificador inédito e atualize a emissão. Reutilizar o localizador aciona a conferência de duplicidade.

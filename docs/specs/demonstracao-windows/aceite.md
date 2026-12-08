@@ -31,6 +31,19 @@ Ao receber uma nova confirmação, a conversa invalida o recibo anterior. O test
 
 **Entrega 0.1.1.** O instalador `dist\PaxProDemo-Setup.exe` tem 284.487.956 bytes e SHA-256 `0C77CCD3309114E10A24D6116A4A0D7A143A3DD9257E7BAB0E904AEEE30AF1D4`. A suíte passou com 214 testes. Em 08/12/2026, a reinstalação por usuário preservou a configuração privada. O atalho **Iniciar → PaxPro Demo** abriu o Chromium incluído e a conversa autenticada exibiu a mensagem para colar uma confirmação. Encerramos a janela nesse ponto. A leitura do diário antes e depois confirmou as mesmas duas operações concluídas da venda 132. [Abertura pelo atalho na versão 0.1.1](imagens/abertura-0.1.1.png)
 
+### Versão 0.1.2 · Diárias e taxa municipal
+
+Em 08/12/2026, o instalador `dist\PaxProDemo-Setup.exe` de **284.491.633 bytes** e SHA-256 `1F184D0FCC780513CF3301517B1F917F19EE3B8E82EB4359F6A39435437E1765` foi reinstalado no Windows. A configuração privada foi preservada. O atalho **Iniciar → PaxPro Demo** abriu o executável instalado e o Chromium incluído no pacote. Na conversa autenticada, enviamos dois e-mails fictícios à API real, ambos com uma hóspede, comprador identificado e estadia de 15 a 18/02/2027.
+
+| Confirmação | Resultado observado |
+| --- | --- |
+| `TST-DEA8DAF8F0`. Três diárias de R$ 280, total da hospedagem de R$ 840 e informações adicionais sobre o horário de check-in. | A revisão mostrou R$ 840,00 de tarifa total, bruto e líquido, taxas e desconto zerados e a pergunta **Posso lançar assim?**. Respondemos **Desistir** e o aplicativo mostrou **Lançamento descartado**. [Resumo e pergunta na janela instalada](imagens/revisao-diarias-0.1.2.png) |
+| `TST-232531650D`. Hospedagem de R$ 840 com taxa da prefeitura de R$ 30 a pagar no hotel. | A resposta citou a cobrança de R$ 30, explicou o limite da demonstração e solicitou outra confirmação. A conversa encerrou a análise antes de oferecer a aprovação. [Resposta sobre a taxa municipal](imagens/recusa-taxa-0.1.2.png) |
+
+Consultas independentes no PaxPro, antes e depois dos ensaios, retornaram zero cartões para cada localizador e confirmaram a venda **132 CANCELADA**. O diário local preservou as mesmas duas operações concluídas. A versão 0.1.2 chegou à revisão e ao descarte da hospedagem, e à recusa da taxa. A criação e o cancelamento gravados na agência continuam documentados na execução da 0.1.0 acima.
+
+O código do instalador é `bbe71b36a59b2b83e871278879694e598c51994e`. A suíte passou com **265 testes**. Com serviços fictícios, o cancelamento que identifica uma parcela antes de qualquer escrita encerra o pedido e a conversa permite criar outra venda. Quando existe indício de salvamento intermediário ou remoção, o diário mantém a pendência para conferência.
+
 ## Avaliação pela agência
 
 Depois de assistir à demonstração, Gil avalia se a rotina resolve seu trabalho e quais ajustes seriam necessários. A planilha mensal fica fora da demo. Os tipos de venda cobertos pelo piloto pago e as condições de gravação automática dependem de acordo com a agência. [Perguntas da descoberta](../../context/perguntas-e-resultados.md) · [Condições comerciais apresentadas](../../context/proposta-inicial-paxpro.md#condições-comerciais-apresentadas)
