@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><title>PaxPro fictício</title>
+<span class="px-agency-name">AGÊNCIA TESTE</span><a href="/sale/home/">Vendas</a><main></main>
+<script>
+const main = document.querySelector("main");
+const el = (seletor, raiz=document) => raiz.querySelector(seletor);
+const todos = (seletor, raiz=document) => [...raiz.querySelectorAll(seletor)];
+const modo = sessionStorage.getItem("modo");
+Object.defineProperty(window, "gravacoes", {get:()=>Number(sessionStorage.getItem("gravacoes")||0)});
+function card(numero,titulo) {
+  return `<div class="panel card"><span class="title-sale">Venda ${numero}</span>
+    <figure class="step" onclick="location.href='/sale?n=${numero}'"><i title="Editar">Editar</i></figure>
+    <div class="status-bar-card"><img title="Vendas abertas"></div>
+    <div class="card-content"><label class="limited-text">${titulo}</label></div></div>`;
+}
+if(location.pathname === "/sale/home/") {
+  main.innerHTML=`<button id="pesquisar">Buscar Venda</button><a href="/sale">Nova venda</a>
+    <article class="modal-screen" hidden><h5>Busca</h5><input id="booking"><input id="saleNumber">
+    <input id="dateBegin" value="10/10/2024"><input id="dateEnd" value="20/10/2024">
+    <input class="autocomplete-input" value="Filtro antigo">
+    <button id="enviar">Buscar Vendas</button><button id="limpar">Limpar Busca</button></article>
+    <div class="cards-container">${card("111","TESTE ANTERIOR")}</div>
+    <button class="see-more-new-sales" disabled>Sem mais resultados</button>
+    <div class="loading-spinner-container" hidden>Carregando</div>`;
+  el("#pesquisar").onclick=()=>el("article").hidden=false;
+  el("#limpar").onclick=()=>todos("article input").forEach(e=>e.value="");
+  el("#enviar").onclick=async()=>{
+    const busca = el("#booking").value || el("#saleNumber").value;
+    const chave = el("#booking").value ? "booking" : "number";
+    if(todos("article input").filter(e=>e.value).length !== 1) throw Error("Filtro antigo ativo");
+    el("article").hidden=true;
+    const requisicao = fetch("/api/busca?" + new URLSearchParams({[chave]:busca}));
+    await new Promise(r=>setTimeout(r,35));
+    el(".cards-container").innerHTML="";
+    el(".loading-spinner-container").hidden=false;
+    el(".see-more-new-sales").disabled=false;
+    await requisicao;
+    if(modo==="inconclusiva") return;
+    await new Promise(r=>setTimeout(r,80));
+    if(["TESTE-PRESENTE","999"].includes(busca)) el(".cards-container").innerHTML=card("999","TESTE PRESENTE");
+    el(".loading-spinner-container").hidden=true;
+    el(".see-more-new-sales").disabled=true;
+  };
+} else if(location.pathname === "/sale") {
+  const salva=location.search === "?n=999";
+  const catalogo={provider:["Operadora Teste"],providerService:["Hotel Um","Hotel Dois"],meal:["Café"],accomodationCategory:["Standard"],passenger:["Comprador Fictício"]};
+  if(modo==="homonimos") catalogo.providerService=["Hotel Um","Hotel Um"];
+  function grupo(nome,val="") {
+    return `<div class="autocomplete-component ${nome==="passenger"?"select-payer":""}" data-name="${nome}" data-url="/cadastro/${nome}">
+    <input class="autocomplete-input" value="${val}"><ul class="autocomplete-list" hidden></ul></div>`;
+  }
+  main.innerHTML=`<input id="sale-name" value="${salva?"TESTE PRESENTE":""}"><input id="sale-date" value="08/12/2026">
+    ${grupo("salesman","Consultora Teste")}${grupo("passenger",salva?"Comprador Fictício":"")}
+    <article class="new-sale-item"><select name="saleItemType"><option></option><option value="DAILY_HOSTING">Diária de hospedagem</option></select>
+    <div id="hospedagem" hidden><h4>Diária da hospedagem</h4>
+    ${["provider","providerService","accomodationCategory","meal"].map(n=>grupo(n,salva?catalogo[n][0]:"")).join("")}
+    <input name="booking" value="${salva?"TESTE-PRESENTE":""}">
+    ${["emissionDate","startDate","endDate"].map((n,i)=>`<input name="${n}" value="${salva?["08/12/2026","10/01/2027","13/01/2027"][i]:""}">`).join("")}
+    <input class="sale-item-daily" disabled value="${salva?"3":""}"><select name="accomodationType"><option>Double</option></select>
+    <figure class="quantity-itens">1</figure><h4>Viajante</h4>
+    <section class="contact-traveler"><ul class="list-edit-itens"><li data-id="456" data-contactid="789">
+    <button><img title="Contato"></button><button><img title="Recebimento"></button></li></ul></section>
+    <section id="contato"><input class="contact-name" name="name" value="${salva?"Ana":""}">
+    <input class="contact-surname" name="lastName" value="${salva?"Teste":""}"></section>
+    <section id="tarifa" hidden><select name="sellCurrency"><option>REAL</option></select>
+    <input name="sellValue" value="0,00"><input name="totalSellValue" value="0,00"><input name="clientDiscount" value="0,00">
+    <input name="sellAdditionalTax" value="0,00"></section></div></article>
+    <label id="sale-total-gross-value">0,00</label><label id="sale-total-value-with-discounts">0,00</label>
+    <label id="total-cc-taxes">0,00</label><button id="sair">Voltar</button><button id="salvar">Salvar venda</button>
+    <div id="aviso" hidden><p>Todas as suas alterações não salvas serão perdidas. Tem certeza que deseja sair?</p><button>Ok</button></div>
+    <div id="ui-datepicker-div" hidden><select class="ui-datepicker-year"><option>2026</option><option>2027</option></select>
+    <select class="ui-datepicker-month">${Array.from({length:12},(_,i)=>`<option value="${i}">${["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][i]}</option>`).join("")}</select><table><tbody></tbody></table></div>`;
+  const nome = n => el(`[name="${n}"]`);
+  el("#sair").onclick=()=>el("#aviso").hidden=false;
+  el("#aviso button").onclick=()=>location.href="/sale/home/";
+  el("#salvar").onclick=()=>sessionStorage.setItem("gravacoes",window.gravacoes+1);
+  nome("saleItemType").onchange=()=>{el("#hospedagem").hidden=false;el("#sale-name").value="Diária de hospedagem"};
+  if(salva) {nome("saleItemType").value="DAILY_HOSTING";el("#hospedagem").hidden=false;}
+  todos("[data-url]").forEach(g=>{
+    const entrada=el("input",g), lista=el("ul",g), chave=g.dataset.name;
+    entrada.onkeyup=async e=>{
+      if(e.key!=="End") return;
+      const termo=entrada.value;
+      await fetch(g.dataset.url+"?"+new URLSearchParams({text:termo}));
+      lista.hidden=false;
+      lista.replaceChildren();
+      (catalogo[chave]||[]).filter(x=>x.toLowerCase().includes(termo.toLowerCase())).forEach((label,i)=>{
+        const li=document.createElement("li");li.dataset.value=i+1;li.textContent=label;
+        li.onclick=()=>{entrada.value=label;lista.hidden=true};lista.append(li);
+      });
+    };
+  });
+  el("img[title=Contato]").onclick=()=>{el("#contato").hidden=false;el("#tarifa").hidden=true};
+  el("img[title=Recebimento]").onclick=()=>{el("#contato").hidden=true;el("#tarifa").hidden=false};
+  nome("sellValue").onblur=()=>{
+    const centavos=Number(nome("sellValue").value.replace(/\D/g,""));
+    const moeda=c=>(c/100).toFixed(2).replace(".",",");
+    nome("sellValue").value=moeda(centavos);
+    const total=moeda(modo==="multiplicada"?centavos*3:centavos);
+    nome("totalSellValue").value=total;el("#sale-total-gross-value").textContent=total;el("#sale-total-value-with-discounts").textContent=total;
+  };
+  let alvo;
+  const calendario=el("#ui-datepicker-div"), ano=el(".ui-datepicker-year"), mes=el(".ui-datepicker-month");
+  function renderDias() {
+    el("tbody",calendario).innerHTML="<tr>"+Array.from({length:31},(_,i)=>
+        `<td data-month="${mes.value}" data-year="${ano.value}"><a href="#">${i+1}</a></td>`).join("")+"</tr>";
+    todos("td a",calendario).forEach(a=>a.onclick=e=>{
+      e.preventDefault();const dia=a.textContent.padStart(2,"0");
+      alvo.value=`${dia}/${String(+mes.value+1).padStart(2,"0")}/${ano.value}`;
+      if(alvo.name==="startDate" || (alvo.name==="endDate" && modo==="saida_copiada")) nome("endDate").value=nome("startDate").value;
+      const ler=n=>Date.parse(nome(n).value.split("/").reverse().join("-"));
+      const dias=(ler("endDate")-ler("startDate"))/86400000;
+      el(".sale-item-daily").value=dias>0?dias:"";calendario.hidden=true;
+    });
+  }
+  ano.onchange=mes.onchange=renderDias;
+  ["emissionDate","startDate","endDate"].forEach(n=>nome(n).onclick=()=>{alvo=nome(n);calendario.hidden=false;renderDias()});
+}
+</script></html>

@@ -1,0 +1,450 @@
+"""Operações na interface de Vendas. A sessão pertence ao trabalhador que a abriu."""
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+import re
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import Error as BrowserError, Locator, Page, expect, sync_playwright
+
+from .modelos import Confirmacao, Hospedagem, Pessoa
+
+
+ORIGEM = "https://app.paxpro.com.br"
+CADASTROS = {
+    "fornecedor": "provider",
+    "hotel": "providerService",
+    "categoria": "accomodationCategory",
+    "regime": "meal",
+}
+DATAS = {"emissao": "emissionDate", "entrada": "startDate", "saida": "endDate"}
+CARTOES = ".cards-container .panel.card"
+FIM = "button.see-more-new-sales:disabled"
+CARREGANDO = "div.loading-spinner-container"
+
+
+class PaxProErro(RuntimeError):
+    """Operação inconclusiva na interface."""
+
+
+@dataclass
+class Revisao:
+    titulo: str
+    dados: Confirmacao
+    comprador_exibido: str
+    diarias: int | None
+    bruto_centavos: int
+    liquido_centavos: int
+    taxas_centavos: int
+    desconto_centavos: int
+    adicional_centavos: int
+    tarifa_total_centavos: int
+    moeda: str
+    pendencias: list[str]
+    ambiguidades: dict[str, list[str]]
+    data_venda: str
+    consultor: str
+    comprador_apos_gravar: Pessoa | None = None
+
+
+@dataclass
+class Ficha:
+    numero: str
+    titulo: str
+    estado: str
+    revisao: Revisao
+    posicao_item: str
+    id_viajante: str | None
+    id_contato: str | None
+
+    @property
+    def dados(self) -> Confirmacao:
+        return self.revisao.dados
+
+
+def _normal(texto: str) -> str:
+    return " ".join(texto.split()).casefold()
+
+
+def _dinheiro(valor: str) -> int:
+    if not re.fullmatch(r"(?:\d+|\d{1,3}(?:\.\d{3})+),\d{2}", valor.strip()):
+        raise PaxProErro("Valor monetário ilegível no PaxPro.")
+    return int(Decimal(valor.strip().replace(".", "").replace(",", ".")) * 100)
+
+
+def _data(valor: str) -> date | None:
+    try:
+        return datetime.strptime(valor, "%d/%m/%Y").date() if valor else None
+    except ValueError:
+        raise PaxProErro("Data ilegível na hospedagem exibida.") from None
+
+
+def _nome(pessoa: Pessoa) -> str:
+    return " ".join(x for x in (pessoa.nome, pessoa.sobrenome) if x)
+
+
+def _resposta_consulta(resposta, origem, chave, valor, caminho=None):
+    u = urlsplit(resposta.url)
+    return (
+        f"{u.scheme}://{u.netloc}" == origem
+        and (caminho is None or u.path in (caminho, '/api' + caminho))
+        and resposta.request.method == "GET"
+        and resposta.request.resource_type in ("xhr", "fetch")
+        and parse_qs(u.query).get(chave) == [valor]
+    )
+
+
+class PaxPro:
+    def __init__(self, pagina: Page, conta: str, *, origem: str = ORIGEM, timeout: int = 20000):
+        self.pagina = pagina
+        self.conta = conta
+        self.origem = origem
+        self.timeout = timeout
+        self._driver = None
+        self._browser = None
+        self._rascunho = False
+        pagina.set_default_timeout(timeout)
+
+    @classmethod
+    def abrir(cls, conta: str, login: str, senha: str) -> "PaxPro":
+        driver = sync_playwright().start()
+        try:
+            browser = driver.chromium.launch(headless=False)
+            pagina = browser.new_page()
+            sessao = cls(pagina, conta)
+            pagina.goto(ORIGEM + "/sale/home/")
+            if urlsplit(pagina.url).netloc != urlsplit(ORIGEM).netloc:
+                raise PaxProErro("A página de acesso não pertence ao PaxPro.")
+            pagina.locator("#e-mail").fill(login)
+            pagina.locator("#login-password").fill(senha)
+            pagina.locator("button#login").click()
+            sessao.conferir_conta()
+            sessao._driver, sessao._browser = driver, browser
+            return sessao
+        except Exception:
+            driver.stop()
+            raise PaxProErro("Não foi possível abrir uma sessão na agência configurada.") from None
+
+    def fechar(self) -> None:
+        if self._browser:
+            try:
+                self._browser.close()
+            finally:
+                self._driver.stop()
+                self._browser = None
+
+    def conferir_conta(self) -> None:
+        atual = urlsplit(self.pagina.url)
+        if f"{atual.scheme}://{atual.netloc}" != self.origem or not self.conta.strip():
+            raise PaxProErro("Origem ou agência não confirmada.")
+        agencia = self.pagina.locator(".px-agency-name:visible")
+        agencia.first.wait_for()
+        if agencia.count() != 1 or _normal(agencia.inner_text()) != _normal(self.conta):
+            raise PaxProErro("Agência exibida diverge da conta configurada.")
+
+    def _painel(self):
+        self.conferir_conta()
+        if self._rascunho:
+            raise PaxProErro("Descarte ou conclua o rascunho antes de mudar de ficha.")
+        if urlsplit(self.pagina.url).path.rstrip("/") != "/sale/home":
+            self.pagina.locator('a[href="/sale/home/"]').first.click()
+        self.pagina.get_by_role("button", name="Buscar Venda", exact=True).wait_for()
+        self.conferir_conta()
+
+    def _pesquisar(self, chave: str, valor: str) -> list[tuple[str, str, str]]:
+        if not valor.strip() or valor != valor.strip():
+            raise PaxProErro("Critério de busca vazio ou inválido.")
+        self._painel()
+        p = self.pagina
+        p.get_by_role("button", name="Buscar Venda", exact=True).click()
+        artigo = p.locator("article.modal-screen").filter(has=p.get_by_role("heading", name="Busca", exact=True))
+        enviar = artigo.get_by_role("button", name="Buscar Vendas", exact=True)
+        enviar.wait_for()
+        artigo.get_by_role("button", name="Limpar Busca", exact=True).click()
+        artigo.locator("#" + chave).fill(valor)
+        for campo in artigo.locator("input:visible").all():
+            esperado = valor if campo.get_attribute("id") == chave else ""
+            if campo.input_value() != esperado:
+                raise PaxProErro("A busca ainda contém filtros concorrentes.")
+        # Observe a geração da lista ANTES do clique. O marcador antigo pode continuar visível.
+        p.evaluate("""([fim, carregando]) => {
+            const visivel = el => el && el.getClientRects().length > 0;
+            const anterior = document.querySelector(fim);
+            window.__consultaPaxDemo?.observer.disconnect();
+            const estado = {mudou:false};
+            const observar = () => {
+                const atual = document.querySelector(fim);
+                if (!visivel(atual) || atual !== anterior || visivel(document.querySelector(carregando)))
+                    estado.mudou = true;
+            };
+            estado.observer = new MutationObserver(observar);
+            estado.observer.observe(document.body, {subtree:true, childList:true, attributes:true});
+            window.__consultaPaxDemo = estado;
+        }""", [FIM, CARREGANDO])
+        try:
+            parametro = "number" if chave == "saleNumber" else chave
+            with p.expect_response(lambda r: _resposta_consulta(r, self.origem, parametro, valor)) as consulta:
+                enviar.click()
+            resposta = consulta.value
+            if not resposta.ok or resposta.finished():
+                raise PaxProErro("A consulta do filtro falhou.")
+            p.wait_for_function("""([fim, carregando]) => {
+                const visivel = el => el && el.getClientRects().length > 0;
+                const botao = document.querySelector(fim);
+                return window.__consultaPaxDemo.mudou && visivel(botao) &&
+                    botao.innerText.trim().toLowerCase() === 'sem mais resultados' &&
+                    !visivel(document.querySelector(carregando));
+            }""", arg=[FIM, CARREGANDO], timeout=self.timeout)
+        except BrowserError:
+            raise PaxProErro("Busca inconclusiva ou lista paginada incompleta.") from None
+        finally:
+            p.evaluate("window.__consultaPaxDemo?.observer.disconnect()")
+        self.conferir_conta()
+        resultado = []
+        for cartao in p.locator(CARTOES + ":visible").all():
+            numero = re.fullmatch(r"Venda (\d+)", cartao.locator("span.title-sale").inner_text().strip(), re.I)
+            if not numero or (chave == "saleNumber" and numero[1] != valor):
+                raise PaxProErro("Número divergente na lista retornada.")
+            titulo = cartao.locator(".card-content label.limited-text").inner_text().strip()
+            cancelada = cartao.get_by_text("CANCELADA", exact=True).is_visible()
+            estado = "CANCELADA" if cancelada else cartao.locator(".status-bar-card img[title]").first.get_attribute("title")
+            resultado.append((numero[1], titulo, estado or ""))
+        if len({r[0] for r in resultado}) != len(resultado):
+            raise PaxProErro("Cartões duplicados na consulta.")
+        return resultado
+
+    def buscar(self, localizador: str) -> list[Ficha]:
+        resultados = self._pesquisar("booking", localizador)
+        if len(resultados) == 1:
+            return [self._abrir_cartao(*resultados[0])]
+        return [self.ler(numero) for numero, _, _ in resultados]
+
+    def ler(self, numero: str) -> Ficha:
+        if not re.fullmatch(r"\d+", numero):
+            raise PaxProErro("Número de venda inválido.")
+        encontrados = self._pesquisar("saleNumber", numero)
+        if len(encontrados) != 1:
+            raise PaxProErro("A venda solicitada não foi localizada de forma única.")
+        return self._abrir_cartao(*encontrados[0])
+
+    def _abrir_cartao(self, numero, titulo, estado):
+        p = self.pagina
+        cartao = p.locator(CARTOES).filter(has=p.get_by_text(f"Venda {numero}", exact=True))
+        cartao.locator('figure.step i[title="Editar"]').click()
+        p.wait_for_url(lambda url: urlsplit(url).path == "/sale" and parse_qs(urlsplit(url).query).get("n") == [numero])
+        self.conferir_conta()
+        item = self._item()
+        expect(item.locator('[name="booking"]')).not_to_have_value("", timeout=self.timeout)
+        revisao, viajante = self._reler(item, [], {})
+        if _normal(revisao.titulo) != _normal(titulo):
+            raise PaxProErro("Título da ficha diverge do cartão.")
+        return Ficha(numero, revisao.titulo, estado, revisao,
+                     item.locator("figure.quantity-itens").inner_text().strip(),
+                     viajante.get_attribute("data-id"), viajante.get_attribute("data-contactid"))
+
+    def _item(self):
+        artigos = self.pagina.locator("article.new-sale-item:not(.empty-item)")
+        artigos.first.wait_for()
+        if artigos.count() != 1:
+            raise PaxProErro("É necessária uma única hospedagem.")
+        artigos.get_by_role("heading", name="Diária da hospedagem", exact=True).wait_for()
+        artigos.get_by_role("heading", name="Viajante", exact=True).wait_for()
+        if artigos.locator('select[name="saleItemType"]').input_value() != "DAILY_HOSTING":
+            raise PaxProErro("O item exibido não é uma diária de hospedagem.")
+        return artigos
+
+    def _selecionar(self, grupo: Locator, texto: str, *, tentar_prefixo: bool = True) -> list[str] | None:
+        entrada = grupo.locator("input.autocomplete-input")
+        caminho = urlsplit(grupo.get_attribute("data-url") or "").path
+        # O componente pesquisa no keyup, inclusive quando o preenchimento programático
+        # só dispararia input. Aguarde a resposta da consulta com o último caractere.
+        termos = dict.fromkeys([texto, texto.split()[0]]) if tentar_prefixo else [texto]
+        for termo in termos:
+            entrada.click()
+            entrada.fill("")
+            with self.pagina.expect_response(lambda r: _resposta_consulta(r, self.origem, "text", termo, caminho)) as evento:
+                entrada.fill(termo)
+                entrada.press("End")
+            if not evento.value.ok or evento.value.finished():
+                raise PaxProErro("Falha na consulta de cadastro.")
+            lista = grupo.locator("ul.autocomplete-list li[data-value]:visible")
+            # Aguarda o processamento do evento de conclusão e o próximo desenho da lista.
+            self.pagina.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            opcoes = [op.strip() for op in lista.all_inner_texts()]
+            exatos = [i for i, op in enumerate(opcoes) if _normal(op) == _normal(texto)]
+            if len(exatos) == 1:
+                lista.nth(exatos[0]).click()
+                expect(entrada).to_have_value(opcoes[exatos[0]])
+                return None
+            if len(exatos) > 1:
+                entrada.fill("")
+                entrada.press("Tab")
+                return [opcoes[i] for i in exatos]
+        entrada.fill("")
+        entrada.press("Tab")
+        return [op for op in opcoes if _normal(texto) in _normal(op)]
+
+    def _calendario(self, campo, data):
+        campo.click()
+        calendario = self.pagina.locator("#ui-datepicker-div:visible")
+        calendario.locator("select.ui-datepicker-year").select_option(str(data.year))
+        calendario.locator("select.ui-datepicker-month").select_option(value=str(data.month - 1))
+        dia = calendario.locator(f'td[data-year="{data.year}"][data-month="{data.month-1}"]')
+        dia.get_by_role("link", name=str(data.day), exact=True).click()
+
+    def preparar(self, dados: Confirmacao) -> Revisao:
+        if len(dados.itens) != 1 or len(dados.itens[0].viajantes) != 1:
+            raise PaxProErro("A demonstração exige uma hospedagem e um viajante.")
+        h = dados.itens[0]
+        if not h.localizador:
+            raise PaxProErro("Informe o localizador antes de abrir uma venda.")
+        self._painel()
+        p = self.pagina
+        p.locator('a[href="/sale"]').first.click()
+        p.wait_for_url(self.origem + "/sale")
+        self.conferir_conta()
+        self._rascunho = True
+        pendencias, ambiguidades = [], {}
+        titulo = "TESTE " + h.localizador
+        p.locator('select[name="saleItemType"]').select_option("DAILY_HOSTING")
+        item = self._item()
+        for campo, nome in CADASTROS.items():
+            valor = getattr(h, campo)
+            if valor:
+                candidatos = self._selecionar(item.locator(f'.autocomplete-component[data-name="{nome}"]'), valor)
+                if candidatos is not None:
+                    pendencias.append(campo)
+                    if candidatos:
+                        ambiguidades[campo] = candidatos
+            else:
+                pendencias.append(campo)
+        item.locator('[name="booking"]').fill(h.localizador)
+        for campo, nome in DATAS.items():
+            data = getattr(h, campo)
+            if data:
+                self._calendario(item.locator(f'[name="{nome}"]'), data)
+            else:
+                pendencias.append(campo)
+        acomodacao = item.locator('[name="accomodationType"]')
+        opcoes = acomodacao.locator("option").all_text_contents()
+        exatas = [op for op in opcoes if h.acomodacao and _normal(op) == _normal(h.acomodacao)]
+        if len(exatas) == 1:
+            acomodacao.select_option(label=exatas[0])
+        else:
+            pendencias.append("acomodacao")
+        contato = self._contato(item)
+        contato.locator('img[title="Contato"]').click()
+        hospede = h.viajantes[0]
+        item.locator("input.contact-name").fill(hospede.nome)
+        item.locator("input.contact-surname").fill(hospede.sobrenome or "")
+        item.locator("input.contact-surname").press("Tab")
+        if not hospede.sobrenome:
+            pendencias.append("sobrenome")
+        comprador_proposto = None
+        if dados.comprador:
+            nome = _nome(dados.comprador)
+            candidatos = self._selecionar(p.locator(".select-payer"), nome, tentar_prefixo=False)
+            if candidatos is not None:
+                if not candidatos and _normal(nome) == _normal(_nome(hospede)):
+                    comprador_proposto = hospede
+                else:
+                    pendencias.append("comprador")
+                    if candidatos:
+                        ambiguidades["comprador"] = candidatos
+        else:
+            comprador_proposto = hospede
+            pendencias.append("comprador")
+        contato.locator('img[title="Recebimento"]').click()
+        item.locator('[name="sellCurrency"]').select_option(label="REAL")
+        if h.tarifa_centavos is None:
+            pendencias.append("tarifa_centavos")
+        else:
+            tarifa = item.locator('input[name="sellValue"]')
+            tarifa.click()
+            tarifa.press("ControlOrMeta+A")
+            tarifa.press_sequentially(str(h.tarifa_centavos))
+            tarifa.press("Tab")
+        p.locator("#sale-name").fill(titulo)
+        p.locator("#sale-name").press("Tab")
+        revisao, _ = self._reler(item, pendencias, ambiguidades)
+        visto = revisao.dados.itens[0]
+        for campo in ("localizador", *CADASTROS, *DATAS, "acomodacao", "viajantes", "tarifa_centavos"):
+            real, previsto = getattr(visto, campo), getattr(h, campo)
+            if campo == "viajantes":
+                iguais = [_normal(_nome(x)) for x in real] == [_normal(_nome(x)) for x in previsto]
+            elif isinstance(real, str) and isinstance(previsto, str):
+                iguais = _normal(real) == _normal(previsto)
+            else:
+                iguais = real == previsto
+            if not iguais and campo not in pendencias:
+                pendencias.append(campo)
+        if h.entrada and h.saida and revisao.diarias != (h.saida - h.entrada).days:
+            pendencias.append("diarias")
+        if (revisao.moeda != "REAL" or revisao.tarifa_total_centavos != h.tarifa_centavos
+                or revisao.bruto_centavos != h.tarifa_centavos or revisao.liquido_centavos != h.tarifa_centavos
+                or any((revisao.taxas_centavos, revisao.desconto_centavos, revisao.adicional_centavos))):
+            pendencias.append("totais")
+        if comprador_proposto and not revisao.comprador_exibido:
+            revisao.comprador_apos_gravar = comprador_proposto
+        elif dados.comprador and _normal(revisao.comprador_exibido) != _normal(_nome(dados.comprador)):
+            if "comprador" not in pendencias:
+                pendencias.append("comprador")
+        if revisao.titulo != titulo:
+            pendencias.append("titulo")
+        return revisao
+
+    def _contato(self, item):
+        linhas = item.locator(".contact-traveler ul.list-edit-itens > li")
+        if linhas.count() != 1:
+            raise PaxProErro("É necessário identificar um único viajante.")
+        return linhas
+
+    def _reler(self, item, pendencias, ambiguidades):
+        p = self.pagina
+        self.conferir_conta()
+
+        def valor(nome: str) -> str:
+            return item.locator(f'[name="{nome}"]').input_value().strip()
+
+        dados = {campo: item.locator(f'[data-name="{nome}"] input.autocomplete-input').input_value() or None
+                 for campo, nome in CADASTROS.items()}
+        datas = {campo: _data(valor(nome)) for campo, nome in DATAS.items()}
+        diarias = item.locator("input.sale-item-daily").input_value()
+        contato = self._contato(item)
+        contato.locator('img[title="Contato"]').click()
+        pessoa = Pessoa(nome=valor("name"), sobrenome=valor("lastName") or None)
+        comprador = p.locator(".select-payer input.autocomplete-input").input_value().strip()
+        contato.locator('img[title="Recebimento"]').click()
+        h = Hospedagem.model_construct(**dados, **datas, localizador=valor("booking"),
+                acomodacao=item.locator('[name=accomodationType] option:checked').inner_text().strip(),
+                viajantes=[pessoa], tarifa_centavos=_dinheiro(valor("sellValue")))
+        # A tela pode ter copiado a entrada para a saída. Preserve essa divergência na revisão.
+        partes = comprador.split(maxsplit=1)
+        comprador_lido = Pessoa(nome=partes[0], sobrenome=partes[1] if len(partes)>1 else None) if partes else None
+        revisao = Revisao(
+            titulo=p.locator("#sale-name").input_value(), dados=Confirmacao.model_construct(itens=[h], comprador=comprador_lido),
+            comprador_exibido=comprador, diarias=int(diarias) if diarias else None,
+            bruto_centavos=_dinheiro(p.locator("#sale-total-gross-value").inner_text()),
+            liquido_centavos=_dinheiro(p.locator("#sale-total-value-with-discounts").inner_text()),
+            taxas_centavos=_dinheiro(p.locator("#total-cc-taxes").inner_text()),
+            desconto_centavos=_dinheiro(valor("clientDiscount")), adicional_centavos=_dinheiro(valor("sellAdditionalTax")),
+            tarifa_total_centavos=_dinheiro(valor("totalSellValue")),
+            moeda=item.locator('[name="sellCurrency"] option:checked').inner_text().strip(),
+            pendencias=pendencias, ambiguidades=ambiguidades, data_venda=p.locator("#sale-date").input_value(),
+            consultor=p.locator('[data-name="salesman"] input.autocomplete-input').input_value(),
+        )
+        return revisao, contato
+
+    def descartar(self) -> None:
+        if not self._rascunho:
+            return
+        self.conferir_conta()
+        if self.pagina.url != self.origem + "/sale":
+            raise PaxProErro("Não foi possível identificar o rascunho aberto.")
+        self.pagina.get_by_role("button", name="Voltar", exact=True).click()
+        aviso = self.pagina.get_by_text("Todas as suas alterações não salvas serão perdidas. Tem certeza que deseja sair?", exact=True)
+        aviso.wait_for()
+        self.pagina.get_by_role("button", name="Ok", exact=True).click()
+        self.pagina.wait_for_url(lambda url: urlsplit(url).path.rstrip("/") == "/sale/home")
+        self.conferir_conta()
+        self._rascunho = False
