@@ -7,7 +7,7 @@ from playwright.sync_api import Error as BrowserError
 
 from .interpretacao import ErroInterpretacao, aplicar_correcao
 from .modelos import Confirmacao, Hospedagem, Pessoa, Recibo, Resposta, Turno
-from .paxpro import Ficha, PaxPro, PaxProErro, Revisao
+from .paxpro import Ficha, GravacaoNaoEnviada, PaxPro, PaxProErro, Revisao
 from .registro import Pendencia, Registro, chave_operacao, digest_revisao
 
 
@@ -20,6 +20,15 @@ _CAMPOS = {
     "viajantes": "nome e sobrenome do hóspede", "comprador": "comprador",
     "diarias": "diárias", "totais": "totais", "titulo": "título",
 }
+
+
+def _digest_da_tela(revisao: Revisao, *, antes_de_gravar: bool = False) -> str:
+    if not revisao.data_venda or not revisao.data_venda.strip():
+        raise PaxProErro("A data da venda está vazia no PaxPro.")
+    try:
+        return digest_revisao(revisao, antes_de_gravar=antes_de_gravar)
+    except ValueError:
+        raise PaxProErro("Data da venda ilegível na ficha do PaxPro.") from None
 
 
 def _nome(p: Pessoa) -> str:
@@ -128,22 +137,27 @@ class Criacao:
         chave = chave_operacao(self.conta, h.localizador)
         pendente = next((p for p in self.registro.pendentes() if p.operacao == "criar" and p.chave == chave), None)
         if pendente:
-            return self.retomar(pendente)
+            # A intenção anterior pode pertencer a outra estadia com o mesmo localizador.
+            if self.retomar(pendente).recibo is None:
+                return self._mostrar("fim", f"A gravação anterior para a reserva {h.localizador} segue pendente de conferência. "
+                                     "Esta confirmação aguarda a identificação dessa venda.")
+            # Recomece a comparação do documento atual. O recibo anterior não o autoriza.
         anterior = self.registro.ultima_concluida(chave, "criar")
         self._apos = anterior.id if anterior else None
         self._candidatas = self.pax.buscar(h.localizador)
-        self._anteriores = {digest_revisao(f.revisao) for f in self._candidatas}
+        self._anteriores = {_digest_da_tela(f.revisao) for f in self._candidatas}
         if anterior and anterior.numero not in {f.numero for f in self._candidatas}:
             return self._pendente()
         return self._avaliar_candidatas()
 
-    def _avaliar_candidatas(self):
+    def _avaliar_candidatas(self, *, adiada=False):
         if not self._candidatas:
             return self._preparar()
         primeira = self._candidatas[0]
         if len(self._candidatas) == 1 and _identidade(self._dados.itens[0]) == _identidade(primeira.dados.itens[0]):
             return self._existente(primeira)
-        linhas = ["No e-mail: " + _estadia(self._dados.itens[0])]
+        linhas = ["Lançamento pendente para conferir depois."] if adiada else []
+        linhas.append("No e-mail: " + _estadia(self._dados.itens[0]))
         for f in self._candidatas:
             linhas.append(f"No PaxPro (venda {f.numero}): " + _estadia(f.dados.itens[0]))
         pergunta = (f"A venda {primeira.numero} é a mesma hospedagem? Responda “É a mesma hospedagem”, "
@@ -188,7 +202,7 @@ class Criacao:
                                  "Quais dados devo usar para refazer a conferência?")
         if r.titulo != "TESTE " + self._dados.itens[0].localizador:
             raise PaxProErro("Título de teste divergente.")
-        if digest_revisao(r, antes_de_gravar=True) in self._anteriores:
+        if _digest_da_tela(r, antes_de_gravar=True) in self._anteriores:
             self._descartar()
             return self._mostrar("fim", "Uma ficha existente tem os mesmos dados do lançamento revisado. Confira a reserva no PaxPro.")
         resumo = _resumo(r, self.conta)
@@ -201,10 +215,17 @@ class Criacao:
         if revisao != self.turno.revisao or self._etapa == "fim":
             return self.turno
         try:
-            if resposta.tipo in ("recusa", "adiamento"):
+            if resposta.tipo == "recusa":
                 self._descartar()
-                msg = "Lançamento pendente para conferir depois." if resposta.tipo == "adiamento" else "Lançamento descartado."
-                return self._mostrar("fim", msg)
+                return self._mostrar("fim", "Lançamento descartado.")
+            if resposta.tipo == "adiamento":
+                if self._etapa == "candidata":
+                    return self._avaliar_candidatas(adiada=True)
+                self._descartar()
+                return self._mostrar("retomar", "Lançamento pendente para conferir depois.",
+                                     "Quando estiver pronto, posso retomar a conferência?")
+            if self._etapa == "retomar" and resposta.tipo == "aprovacao":
+                return self.iniciar(self._dados)
             if resposta.tipo == "correcao":
                 try:
                     corrigida = aplicar_correcao(self._dados, resposta)
@@ -232,7 +253,7 @@ class Criacao:
         self.pax.conferir_rascunho(r)
         ref = self._dados.itens[0].localizador
         chave = chave_operacao(self.conta, ref)
-        digest = digest_revisao(r, antes_de_gravar=True)
+        digest = _digest_da_tela(r, antes_de_gravar=True)
         if not self.registro.iniciar(chave, "criar", token, referencia=ref, digest=digest, apos=self._apos):
             self._descartar()
             return self._pendente()
@@ -241,6 +262,9 @@ class Criacao:
         numero = None
         try:
             numero = self.pax.salvar()
+        except GravacaoNaoEnviada:
+            self.registro.retirar_criacao_nao_enviada(chave, token)
+            return self._interrompido()
         except _FALHA_DE_TELA:
             self._restaurar()
         # Mesmo um aviso de sucesso não comprova quais dados ficaram gravados.
@@ -273,9 +297,9 @@ class Criacao:
                 and f.titulo == f.revisao.titulo == "TESTE " + pendencia.referencia
                 and len(f.dados.itens) == 1 and len(f.dados.itens[0].viajantes) == 1
                 and f.dados.itens[0].localizador == pendencia.referencia
-                and digest_revisao(f.revisao) == pendencia.digest
+                and _digest_da_tela(f.revisao) == pendencia.digest
             )]
-        except ValueError:
+        except PaxProErro:
             return self._pendente()
         if len(conferidas) != 1:
             return self._pendente()

@@ -275,7 +275,8 @@ def test_adiamento_nao_grava_e_localizador_pendente_reconcilia(ambiente):
     pax.perder_resposta = True
     assert aprovar(fluxo, nova).recibo is None
     pax.busca_indisponivel = False
-    assert fluxo.iniciar(confirmacao()).recibo.numero == "321"
+    atual = fluxo.iniciar(confirmacao())
+    assert atual.recibo is None and "321" in atual.mensagem
     assert not registro.pendentes() and pax.gravacoes == 1
 
 
@@ -307,3 +308,65 @@ def test_perda_do_rascunho_volta_ao_campo_de_nova_confirmacao(ambiente):
     turno = aprovar(fluxo, a)
     assert not turno.pergunta and "novamente" in turno.mensagem
     assert pax.gravacoes == 0
+
+
+def test_falha_comprovada_antes_do_clique_libera_nova_revisao(ambiente, monkeypatch):
+    from paxpro_demo.paxpro import GravacaoNaoEnviada
+
+    fluxo, pax, registro = ambiente
+    a = fluxo.iniciar(confirmacao())
+    def janela_fechada():
+        assert len(registro.pendentes()) == 1
+        raise GravacaoNaoEnviada("rascunho fechado antes do clique")
+    with monkeypatch.context() as troca:
+        troca.setattr(pax, "salvar", janela_fechada)
+        interrompida = aprovar(fluxo, a)
+    assert "novamente" in interrompida.mensagem and not interrompida.recibo
+    assert not registro.pendentes() and pax.gravacoes == 0
+    b = fluxo.iniciar(confirmacao())
+    assert b.revisao != a.revisao
+    aprovar(fluxo, a)
+    assert pax.gravacoes == 0 and aprovar(fluxo, b).recibo.numero == "321"
+
+
+def test_reconciliacao_da_primeira_estadia_nao_entrega_seu_recibo_a_segunda(ambiente):
+    fluxo, pax, registro = ambiente
+    pax.perder_resposta = True
+    assert not aprovar(fluxo, fluxo.iniciar(confirmacao())).recibo
+    segunda = confirmacao(saida=17)
+    segunda.itens[0].viajantes = [Pessoa(nome="Bia", sobrenome="Luz")]
+    bloqueada = fluxo.iniciar(segunda)
+    assert not bloqueada.recibo and "anterior" in bloqueada.mensagem
+    pax.perder_resposta = pax.busca_indisponivel = False
+    identificar = fluxo.iniciar(segunda)
+    assert not identificar.recibo and not registro.pendentes()
+    assert "Bia Luz" in identificar.mensagem and "Ana Teste" in identificar.mensagem
+    assert "mesma hospedagem" in identificar.pergunta and pax.gravacoes == 1
+    pronto = candidata(fluxo, identificar, "outra")
+    assert pronto.pergunta == "Posso lançar assim?" and pax.gravacoes == 1
+
+
+def test_adiar_candidata_mantem_escolha_para_depois(ambiente):
+    fluxo, pax, _ = ambiente
+    pax.vendas["74"] = ficha("74", confirmacao(saida=15))
+    a = fluxo.iniciar(confirmacao())
+    adiado = fluxo.responder(Resposta(tipo="adiamento"), a.revisao)
+    assert "pendente" in adiado.mensagem and "mesma hospedagem" in adiado.pergunta
+    assert adiado.revisao != a.revisao
+    assert candidata(fluxo, a, "outra") == adiado and pax.rascunho is None
+    assert candidata(fluxo, adiado, "mesma").mensagem.rstrip(".").endswith("74")
+    assert pax.gravacoes == 0
+
+
+@pytest.mark.parametrize(("origem", "valor"), [("candidata", "aguardando"), ("rascunho", "31/02/2027"), ("rascunho", "")])
+def test_data_da_venda_ilegivel_interrompe_a_conferencia(ambiente, monkeypatch, origem, valor):
+    fluxo, pax, registro = ambiente
+    if origem == "candidata":
+        pax.vendas["8"] = ficha("8", confirmacao())
+        pax.vendas["8"].revisao.data_venda = valor
+    else:
+        preparar = pax.preparar
+        monkeypatch.setattr(pax, "preparar", lambda dados: replace(preparar(dados), data_venda=valor))
+    turno = fluxo.iniciar(confirmacao())
+    assert not turno.recibo and "novamente" in turno.mensagem
+    assert not registro.pendentes() and pax.gravacoes == 0

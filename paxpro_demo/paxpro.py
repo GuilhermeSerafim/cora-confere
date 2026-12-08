@@ -28,6 +28,10 @@ class PaxProErro(RuntimeError):
     """Operação inconclusiva na interface."""
 
 
+class GravacaoNaoEnviada(PaxProErro):
+    """Falha na releitura anterior à chamada de clique em Salvar venda."""
+
+
 @dataclass
 class Revisao:
     titulo: str
@@ -450,7 +454,13 @@ class PaxPro:
         dados = {campo: item.locator(f'[data-name="{nome}"] input.autocomplete-input').input_value() or None
                  for campo, nome in CADASTROS.items()}
         datas = {campo: _data(valor(nome)) for campo, nome in DATAS.items()}
-        diarias = item.locator("input.sale-item-daily").input_value()
+        diarias = item.locator("input.sale-item-daily").input_value().strip()
+        try:
+            total_diarias = int(diarias) if diarias else None
+        except ValueError:
+            raise PaxProErro("Quantidade de diárias ilegível no PaxPro.") from None
+        if total_diarias is not None and total_diarias < 0:
+            raise PaxProErro("Quantidade de diárias negativa no PaxPro.")
         contato = self._contato(item)
         contato.locator('img[title="Contato"]').click()
         pessoa = Pessoa(nome=valor("name"), sobrenome=valor("lastName") or None)
@@ -464,7 +474,7 @@ class PaxPro:
         comprador_lido = Pessoa(nome=partes[0], sobrenome=partes[1] if len(partes)>1 else None) if partes else None
         revisao = Revisao(
             titulo=p.locator("#sale-name").input_value(), dados=Confirmacao.model_construct(itens=[h], comprador=comprador_lido),
-            comprador_exibido=comprador, diarias=int(diarias) if diarias else None,
+            comprador_exibido=comprador, diarias=total_diarias,
             bruto_centavos=_dinheiro(p.locator("#sale-total-gross-value").inner_text()),
             liquido_centavos=_dinheiro(p.locator("#sale-total-value-with-discounts").inner_text()),
             taxas_centavos=_dinheiro(p.locator("#total-cc-taxes").inner_text()),
@@ -540,8 +550,13 @@ class PaxPro:
     def salvar(self) -> str | None:
         """Envia uma vez o rascunho conferido. O resultado exige reabertura independente."""
         if self._aprovada is None:
-            raise PaxProErro("O rascunho exige revisão antes de salvar.")
-        self.conferir_rascunho(self._aprovada)
+            raise GravacaoNaoEnviada("O rascunho exige revisão antes de salvar.")
+        try:
+            self.conferir_rascunho(self._aprovada)
+        except PaxProErro as erro:
+            raise GravacaoNaoEnviada(str(erro)) from erro
+        except (BrowserError, AssertionError):
+            raise GravacaoNaoEnviada("A janela do rascunho ficou indisponível antes do clique.") from None
         self._aprovada = self._campo_titulo = None
         self._rascunho = False
         self.pagina.get_by_role("button", name=re.compile("^Salvar venda$", re.I)).click()

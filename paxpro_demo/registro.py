@@ -111,6 +111,9 @@ class Registro:
                 fase TEXT CHECK (fase IN ('remover_viajante', 'cancelar_item', 'salvar_final')),
                 UNIQUE (chave, operacao, revisao)
             )''')
+            db.execute('''CREATE TABLE IF NOT EXISTS revisoes_retiradas (
+                chave TEXT NOT NULL, revisao TEXT NOT NULL, PRIMARY KEY (chave, revisao)
+            )''')
             colunas = db.execute('PRAGMA table_info(intencoes)').fetchall()
             if all(coluna['name'] != 'fase' for coluna in colunas):
                 db.execute('''ALTER TABLE intencoes ADD COLUMN fase TEXT
@@ -177,6 +180,10 @@ class Registro:
                 anterior = self._concluida(db, chave, operacao)
                 if apos != (anterior['id'] if anterior else None) or (anterior and operacao == 'cancelar'):
                     return False
+                if operacao == 'criar' and db.execute(
+                    'SELECT 1 FROM revisoes_retiradas WHERE chave = ? AND revisao = ?', (chave, revisao),
+                ).fetchone():
+                    return False
                 repetida = db.execute('''SELECT 1 FROM intencoes
                                          WHERE chave = ? AND operacao = ? AND digest = ?''',
                                       (chave, operacao, digest)).fetchone()
@@ -194,6 +201,23 @@ class Registro:
         finally:
             if (chave, operacao) not in self._posses:
                 trava.close()
+
+    def retirar_criacao_nao_enviada(self, chave: str, revisao: str) -> None:
+        """Invalida a aprovação quando o titular original comprova falha anterior ao clique."""
+        par = chave, 'criar'
+        posse = self._posses.get(par)
+        if posse is None:
+            raise ValueError('A retirada exige a posse original da criação.')
+        identificador, trava = posse
+        with self._sessao(escrita=True) as db:
+            retirada = db.execute('''DELETE FROM intencoes WHERE id = ? AND chave = ? AND revisao = ?
+                AND operacao = 'criar' AND etapa = 'iniciada' AND numero IS NULL AND versao = 0''',
+                (identificador, chave, revisao))
+            if retirada.rowcount != 1:
+                raise ValueError('Somente uma intenção nova e ainda não enviada pode ser retirada.')
+            db.execute('INSERT INTO revisoes_retiradas (chave, revisao) VALUES (?, ?)', (chave, revisao))
+        del self._posses[par]
+        trava.close()
 
     def pendentes(self) -> list[Pendencia]:
         with self._sessao() as db:
@@ -214,9 +238,9 @@ class Registro:
         try:
             with self._sessao(escrita=True) as db:
                 mudou = db.execute('''UPDATE intencoes SET versao = versao + 1
-                    WHERE id = ? AND chave = ? AND operacao = ? AND versao = ? AND etapa <> 'concluida'
+                    WHERE id = ? AND chave = ? AND operacao = ? AND revisao = ? AND versao = ? AND etapa <> 'concluida'
                     AND (? OR fase IS NOT 'salvar_final')''',
-                    (pendencia.id, *chave, pendencia.versao, somente_conferencia))
+                    (pendencia.id, *chave, pendencia.revisao, pendencia.versao, somente_conferencia))
                 if mudou.rowcount == 0:
                     return False
             self._posses[chave] = (pendencia.id, trava)

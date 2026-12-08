@@ -237,3 +237,14 @@ def test_numero_da_ficha_retido_quando_confirmacao_final_falha(pagina_teste):
     pax.timeout = 500
     assert pax.salvar() == "432"
     assert p.evaluate("window.gravacoes") == 1
+
+
+def test_erro_durante_ultima_leitura_prova_que_clique_nao_foi_enviado(pagina_teste):
+    from paxpro_demo.paxpro import GravacaoNaoEnviada
+
+    pax = preparar_pagina(pagina_teste, "normal")
+    pax.conferir_rascunho(pax.preparar(confirmacao()))
+    pagina_teste.locator(".sale-item-daily").evaluate("el => el.value = 'indisponível'")
+    with pytest.raises(GravacaoNaoEnviada, match="diárias"):
+        pax.salvar()
+    assert pagina_teste.evaluate("window.gravacoes") == 0

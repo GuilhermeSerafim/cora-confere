@@ -1,4 +1,4 @@
-﻿from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date
 from threading import Barrier
@@ -252,3 +252,51 @@ def test_migracao_de_pendencia_antiga_de_cancelamento_e_somente_leitura(tmp_path
     assert not registro.reivindicar(cancelamento)
     assert registro.reconciliar(cancelamento, '127')
     assert registro.reconciliar(criacao, '128')
+
+
+def test_retirada_pre_clique_exige_primeira_posse_e_invalida_a_revisao(tmp_path):
+    caminho = tmp_path / "registro.db"
+    titular, outra = Registro(caminho), Registro(caminho)
+    ref = "A-32"
+    chave = chave_operacao("Demo", ref)
+    def iniciar(registro, revisao):
+        return registro.iniciar(chave, "criar", revisao, referencia=ref, digest=DIGEST)
+    try:
+        assert iniciar(titular, "r1")
+        with pytest.raises(ValueError):
+            outra.retirar_criacao_nao_enviada(chave, "r1")
+        with pytest.raises(ValueError):
+            titular.retirar_criacao_nao_enviada(chave, "obsoleta")
+        assert len(outra.pendentes()) == 1
+        titular.retirar_criacao_nao_enviada(chave, "r1")
+        assert not outra.pendentes() and not iniciar(outra, "r1")
+        assert iniciar(outra, "r2")
+        outra.anotar(chave, "incerta", None)
+        [p] = titular.pendentes()
+        assert titular.reivindicar(p)
+        with pytest.raises(ValueError):
+            titular.retirar_criacao_nao_enviada(chave, "r2")
+        assert titular.pendentes()[0].etapa == "incerta"
+    finally:
+        titular.fechar()
+        outra.fechar()
+
+
+
+def test_pendencia_obsoleta_nao_reivindica_a_nova_criacao_apos_retirada(tmp_path):
+    caminho = tmp_path / "registro.db"
+    primeiro = Registro(caminho)
+    ref = "A-20"
+    chave = chave_operacao("Demo", ref)
+    assert primeiro.iniciar(chave, "criar", "r1", referencia=ref, digest=DIGEST)
+    [antiga] = primeiro.pendentes()
+    primeiro.retirar_criacao_nao_enviada(chave, "r1")
+    assert primeiro.iniciar(chave, "criar", "r2", referencia=ref, digest=DIGEST)
+    primeiro.fechar()
+    novo = Registro(caminho)
+    try:
+        assert not novo.reconciliar(antiga, "42")
+        [atual] = novo.pendentes()
+        assert atual.revisao == "r2" and novo.reconciliar(atual, "77")
+    finally:
+        novo.fechar()
