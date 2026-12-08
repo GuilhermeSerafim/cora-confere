@@ -111,6 +111,18 @@ def abrir_janela(conversa_factory: Callable[[], Conversa]) -> None:
     revisao = None
     ocupado = True
     aguarda_soltura = False
+    inicio_apresentado = True
+
+    def observar_inicio():
+        nonlocal inicio_apresentado
+        if not inicio_apresentado and raiz.winfo_viewable() and historico.bbox("inicio_revisao"):
+            inicio_apresentado = True
+
+    def apresentar_inicio():
+        nonlocal inicio_apresentado
+        inicio_apresentado = False
+        historico.yview("inicio_revisao -1 lines")
+        observar_inicio()
 
     def acrescentar(autor, mensagem, pergunta=""):
         historico.configure(state="normal")
@@ -120,12 +132,18 @@ def abrir_janela(conversa_factory: Callable[[], Conversa]) -> None:
             historico.tag_add("anterior", inicio, fim)
             historico.insert(inicio, "Revisão anterior · ", "anterior")
         historico.insert("end", autor + "\n", "autor")
+        if pergunta:
+            historico.mark_set("inicio_revisao", "end-1c")
+            historico.mark_gravity("inicio_revisao", "left")
         historico.insert("end", mensagem.removesuffix(pergunta))
         if pergunta:
             historico.insert("end", pergunta, "pergunta")
         historico.insert("end", "\n\n")
         historico.configure(state="disabled")
-        historico.see("end")
+        if pergunta:
+            apresentar_inicio()
+        else:
+            historico.see("end")
 
     def enviar(event):
         nonlocal ocupado, aguarda_soltura
@@ -138,10 +156,10 @@ def abrir_janela(conversa_factory: Callable[[], Conversa]) -> None:
             pergunta = historico.tag_ranges("pergunta")
             if pergunta:
                 fim = f"{pergunta[1]} -1c"
-                # Perguntas longas podem ocupar mais de uma tela.
-                if not historico.bbox(fim):
-                    historico.see(fim)
-                    estado.set("Confira a revisão atual e pressione Enter novamente para responder.")
+                observar_inicio()
+                if not inicio_apresentado or not historico.bbox(fim):
+                    apresentar_inicio()
+                    estado.set("Confira o resumo atual e role até a pergunta para responder.")
                     aguarda_soltura = True
                     return "break"
             ocupado = True
@@ -168,9 +186,10 @@ def abrir_janela(conversa_factory: Callable[[], Conversa]) -> None:
             revisao = turno.revisao
             ocupado = False
             if not encerrar.is_set():
-                estado.set("Escreva sua resposta" if turno.pergunta else "Sua mensagem")
+                estado.set("Confira o resumo e responda à pergunta abaixo dele." if turno.pergunta else "Sua mensagem")
                 raiz.lift()
                 campo.focus_force()
+        observar_inicio()
         if encerrar.is_set() and not trabalhador.is_alive():
             raiz.destroy()
         else:

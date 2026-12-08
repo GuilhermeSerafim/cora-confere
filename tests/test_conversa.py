@@ -395,12 +395,33 @@ def test_enter_sobre_revisao_anterior_reexibe_atual_e_preserva_resposta(monkeypa
             campo.event_generate("<KeyRelease-Return>")
         try:
             esperar(lambda: encontrar("Posso registrar com Ana?"))
+            assert historico.bbox(encontrar("Compradora Ana"))
+            assert historico.bbox(encontrar("Posso registrar com Ana?"))
             campo.insert("1.0", "O comprador é Paulo")
             teclar()
             for anterior, atual, resposta in [("Ana", "Paulo", "O comprador é Bruno"), ("Paulo", "Bruno", "pode")]:
                 antiga = f"Posso registrar com {anterior}?"
                 nova = f"Posso registrar com {atual}?"
+                comprador = f"Comprador {atual}"
+                if atual == "Bruno":
+                    raiz.withdraw()  # A resposta do trabalhador chegará com a conversa oculta.
                 esperar(lambda: encontrar(nova))
+                fim = f"{encontrar(nova)} +{len(nova) - 1} chars"
+                if atual == "Bruno":
+                    historico.yview_moveto(1.0)
+                    raiz.update()
+                    raiz.deiconify()
+                    raiz.update()
+                    campo.focus_force()
+                    esperar(lambda: raiz.focus_get() is campo and historico.bbox(fim))
+                    assert not historico.bbox(encontrar(comprador))
+                    campo.insert("1.0", resposta)
+                    teclar()
+                    raiz.update()
+                    assert campo.get("1.0", "end-1c") == resposta
+                    campo.delete("1.0", "end")
+                assert historico.bbox(encontrar(comprador)), "A publicação deve abrir nos valores atuais."
+                assert not historico.bbox(encontrar(nova))
                 historico.yview(encontrar(antiga))
                 raiz.update()
                 assert historico.bbox(encontrar(antiga)) and not historico.bbox(encontrar(nova))
@@ -410,8 +431,16 @@ def test_enter_sobre_revisao_anterior_reexibe_atual_e_preserva_resposta(monkeypa
                 campo.event_generate("<KeyPress-Return>")  # tecla segurada
                 raiz.update()
                 assert campo.get("1.0", "end-1c") == resposta and enviados == antes
-                assert historico.bbox(encontrar(nova)) and encontrar("Revisão anterior")
+                assert historico.bbox(encontrar(comprador)), "Ao sair do histórico, o comprador atual precisa reaparecer."
+                assert not historico.bbox(encontrar(nova)) and encontrar("Revisão anterior")
                 campo.event_generate("<KeyRelease-Return>")
+                teclar()
+                assert campo.get("1.0", "end-1c") == resposta and enviados == antes
+                while not historico.bbox(fim):
+                    posicao = historico.yview()
+                    historico.yview_scroll(1, "units")
+                    raiz.update()
+                    assert posicao != historico.yview(), "A pergunta precisa ser alcançável por rolagem."
                 teclar()
             esperar(lambda: encontrar("Fim do teste"))
             assert enviados == [("O comprador é Paulo", "ana"), ("O comprador é Bruno", "paulo"), ("pode", "bruno")]
