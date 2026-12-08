@@ -6,12 +6,12 @@ Use este procedimento quando a agência já vendeu a hospedagem e precisa criar 
 
 **Concluído quando** a busca encontra a venda pelo número atribuído, a ficha reabre e os dados da hospedagem conferem com a confirmação.
 
-**Se a hospedagem já estiver cadastrada**, a ferramenta encerra a tentativa de criação e mostra à pessoa que iniciou o lançamento o número da venda existente.
+**Se a hospedagem já estiver cadastrada**, mostre o nome do hóspede, o hotel e as datas da estadia. Diga que a reserva já está no PaxPro. Deixe o número da venda no fim da mensagem para consulta.
 
 ```mermaid
 flowchart LR
   A["Buscar e conferir a reserva"] --> B{"Já existe?"}
-  B -->|Sim| C["Avisar e mostrar o nº da venda"]
+  B -->|Sim| C["Mostrar qual hospedagem já está cadastrada"]
   B -->|Dúvida| G["Mostrar a diferença e perguntar à Gil"]
   B -->|Não| D["Nova venda → Diária de hospedagem"]
   D --> E["Revisar e salvar"]
@@ -37,9 +37,13 @@ Abra **Vendas → Buscar Venda**. Em **Reserva/Localizador**, digite o código d
 
 **A busca encontrou uma venda.** No cartão com o número dessa venda, clique em **Editar** para consultar o cadastro existente. Compare o localizador, o hotel, as datas e o viajante com a confirmação recebida.
 
-**Mesma hospedagem confirmada.** Mostre o resultado a quem iniciou o lançamento. Por exemplo, se o registro encontrado for o 127, exiba “Esta hospedagem já está cadastrada na venda nº 127 do PaxPro. Nenhuma nova venda foi criada.” Use o número encontrado na consulta e encerre o fluxo aqui.
+**A hospedagem já está no PaxPro.** Encerre a criação e informe o resultado. Com dados fictícios, a mensagem seria “A hospedagem de Ana Lima no Hotel Aurora, de 10 a 13 de janeiro de 2027, já está cadastrada. Você não precisa lançá-la de novo.” A referência **Venda nº 321 no PaxPro** aparece abaixo. Na ferramenta, use os dados da reserva encontrada.
 
-**Algum dado diverge ou há mais de uma venda possível.** Mostre a quem iniciou o lançamento o número de cada venda possível e o dado que precisa de conferência. Se a data de saída divergir, pergunte, por exemplo, “Na venda 127, a saída é 14/01. Na confirmação, é 13/01. Essa confirmação se refere à venda 127?” Aguarde a resposta.
+**Um dado do e-mail difere do cadastro.** Mostre o que coincide e a diferença entre as duas fontes. Se a saída divergir, pergunte “Encontrei uma hospedagem de Ana Lima no Hotel Aurora com entrada em 10 de janeiro de 2027. No e-mail, a saída é dia 13. No PaxPro, é dia 14. É a mesma hospedagem?” Ofereça **É a mesma hospedagem**, **É outra hospedagem** e **Vou conferir depois**.
+
+Se for a mesma, avise que a hospedagem já existe e encerre a criação. Se for outra, descarte essa opção e confira os demais resultados antes de seguir. Se a pessoa preferir conferir depois, deixe o lançamento pendente. Uma resposta sobre a identidade da reserva não altera os dados da venda.
+
+**Há várias hospedagens parecidas.** Mostre uma opção por hospedagem, com hóspede, hotel e datas. Destaque o dado que distingue as opções e acrescente o localizador se ele ajudar. Inclua **Nenhuma dessas** e **Vou conferir depois**. Deixe o número de cada venda como referência secundária.
 
 **A busca não encontrou nenhuma venda.** Compare o localizador digitado com o da confirmação. Confira se algum filtro, como o período da venda, pode ter ocultado o resultado. Se corrigir o código ou mudar um filtro, clique em **Buscar Vendas** novamente. Se a busca conferida continuar vazia, siga para **Vendas → Nova venda** para iniciar o cadastro.
 
