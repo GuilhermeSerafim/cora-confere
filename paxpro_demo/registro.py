@@ -1,0 +1,249 @@
+"""Registro local de intenções de gravação e verificações no PaxPro."""
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
+from datetime import date, datetime
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+from typing import BinaryIO, TYPE_CHECKING
+import unicodedata
+
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
+
+if TYPE_CHECKING:
+    from .paxpro import Revisao
+
+
+@dataclass(frozen=True)
+class Pendencia:
+    id: int
+    chave: str
+    operacao: str
+    revisao: str
+    referencia: str
+    digest: str
+    etapa: str
+    numero: str | None
+    versao: int
+
+
+def _texto(valor: str | None) -> str:
+    return ' '.join(unicodedata.normalize('NFC', valor or '').split()).casefold()
+
+
+def _hash(valores: object) -> str:
+    canonico = json.dumps(valores, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+    return sha256(canonico.encode('utf-8')).hexdigest()
+
+
+def chave_operacao(conta: str, referencia: str) -> str:
+    """Deriva a chave da agência e da referência, sem gravar o nome da agência."""
+    if not conta.strip() or not referencia.strip():
+        raise ValueError('A chave exige conta e referência de busca.')
+    return _hash([_texto(conta), unicodedata.normalize('NFC', referencia.strip()).casefold()])
+
+
+def digest_revisao(revisao: 'Revisao', *, antes_de_gravar: bool = False) -> str:
+    """Compara a ficha com os valores aprovados, incluindo o comprador previsto."""
+    comprador = revisao.comprador_exibido
+    if antes_de_gravar and revisao.comprador_apos_gravar is not None:
+        pessoa = revisao.comprador_apos_gravar
+        comprador = f'{pessoa.nome} {pessoa.sobrenome or ""}'
+    itens = []
+    for item in revisao.dados.itens:
+        itens.append({
+            'fornecedor': _texto(item.fornecedor), 'hotel': _texto(item.hotel),
+            'localizador': _texto(item.localizador), 'acomodacao': _texto(item.acomodacao),
+            'categoria': _texto(item.categoria), 'regime': _texto(item.regime),
+            'emissao': item.emissao.isoformat() if item.emissao else None,
+            'entrada': item.entrada.isoformat() if item.entrada else None,
+            'saida': item.saida.isoformat() if item.saida else None,
+            'viajantes': [(_texto(p.nome), _texto(p.sobrenome)) for p in item.viajantes],
+            'tarifa_centavos': item.tarifa_centavos,
+        })
+    data_venda = revisao.data_venda.strip()
+    if data_venda:
+        if '/' in data_venda:
+            data_venda = datetime.strptime(data_venda, '%d/%m/%Y').date().isoformat()
+        else:
+            data_venda = date.fromisoformat(data_venda).isoformat()
+    return _hash({
+        'formato': 1, 'itens': itens, 'comprador': _texto(comprador),
+        'titulo': _texto(revisao.titulo), 'diarias': revisao.diarias, 'moeda': _texto(revisao.moeda),
+        'bruto_centavos': revisao.bruto_centavos, 'liquido_centavos': revisao.liquido_centavos,
+        'taxas_centavos': revisao.taxas_centavos, 'desconto_centavos': revisao.desconto_centavos,
+        'adicional_centavos': revisao.adicional_centavos, 'tarifa_total_centavos': revisao.tarifa_total_centavos,
+        'data_venda': data_venda, 'consultor': _texto(revisao.consultor),
+    })
+
+
+class Registro:
+    """Cada intenção tem uma trava entre processos e um estado durável no SQLite."""
+
+    def __init__(self, caminho: str | Path | None = None):
+        if caminho is None:
+            caminho = Path(os.environ['LOCALAPPDATA']) / 'PaxProDemo' / 'registro.sqlite3'
+        self.caminho = Path(caminho).resolve()
+        self.caminho.parent.mkdir(parents=True, exist_ok=True)
+        self._posses: dict[tuple[str, str], tuple[int, BinaryIO]] = {}
+        with self._sessao(escrita=True) as db:
+            db.execute('''CREATE TABLE IF NOT EXISTS intencoes (
+                id INTEGER PRIMARY KEY,
+                chave TEXT NOT NULL,
+                operacao TEXT NOT NULL CHECK (operacao IN ('criar', 'cancelar')),
+                revisao TEXT NOT NULL,
+                referencia TEXT NOT NULL,
+                digest TEXT NOT NULL,
+                etapa TEXT NOT NULL CHECK (etapa IN ('iniciada', 'incerta', 'concluida')),
+                numero TEXT,
+                versao INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (chave, operacao, revisao)
+            )''')
+            db.execute('''CREATE UNIQUE INDEX IF NOT EXISTS intencoes_ativas
+                          ON intencoes(chave, operacao) WHERE etapa <> 'concluida' ''')
+
+    @contextmanager
+    def _sessao(self, *, escrita: bool = False) -> Iterator[sqlite3.Connection]:
+        with closing(sqlite3.connect(self.caminho, timeout=10)) as db, db:
+            db.row_factory = sqlite3.Row
+            if escrita:
+                db.execute('BEGIN IMMEDIATE')
+            yield db
+
+    def _travar(self, chave: str, operacao: str) -> BinaryIO | None:
+        # O arquivo vazio permanece para que processos concorrentes usem a mesma trava.
+        arquivo = self.caminho.with_name(f'{self.caminho.name}.{_hash([chave, operacao])}.lock')
+        trava = arquivo.open('a+b')
+        trava.seek(0)
+        try:
+            if os.name == 'nt':
+                msvcrt.locking(trava.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(trava.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as erro:
+            trava.close()
+            if isinstance(erro, (BlockingIOError, PermissionError)) or erro.errno == 13:
+                return None
+            raise
+        return trava
+
+    def _concluida(self, db, chave: str, operacao: str) -> sqlite3.Row | None:
+        return db.execute('''SELECT * FROM intencoes
+                             WHERE chave = ? AND operacao = ? AND etapa = 'concluida'
+                             ORDER BY id DESC LIMIT 1''', (chave, operacao)).fetchone()
+
+    def ultima_concluida(self, chave: str, operacao: str) -> Pendencia | None:
+        with self._sessao() as db:
+            linha = self._concluida(db, chave, operacao)
+        return Pendencia(**linha) if linha else None
+
+    def iniciar(self, chave: str, operacao: str, revisao: str, *, referencia: str,
+                digest: str, apos: int | None = None) -> bool:
+        """Persiste a intenção antes de qualquer ação que possa gravar no PaxPro."""
+        if not chave.strip() or not revisao.strip() or not referencia.strip():
+            raise ValueError('A intenção exige chave, revisão e referência.')
+        if operacao not in ('criar', 'cancelar') or not re.fullmatch(r'[0-9a-f]{64}', digest):
+            raise ValueError('Operação ou hash da revisão inválido.')
+        referencia = referencia.strip()
+        numero = referencia if operacao == 'cancelar' else None
+        if numero is not None and not re.fullmatch(r'[0-9]+', numero):
+            raise ValueError('O cancelamento exige o número da venda.')
+        if (chave, operacao) in self._posses:
+            return False
+        trava = self._travar(chave, operacao)
+        if trava is None:
+            return False
+        try:
+            with self._sessao(escrita=True) as db:
+                anterior = self._concluida(db, chave, operacao)
+                if apos != (anterior['id'] if anterior else None) or (anterior and operacao == 'cancelar'):
+                    return False
+                repetida = db.execute('''SELECT 1 FROM intencoes
+                                         WHERE chave = ? AND operacao = ? AND digest = ?''',
+                                      (chave, operacao, digest)).fetchone()
+                if repetida:
+                    return False
+                insercao = db.execute('''INSERT INTO intencoes
+                    (chave, operacao, revisao, referencia, digest, etapa, numero)
+                    VALUES (?, ?, ?, ?, ?, 'iniciada', ?) ON CONFLICT DO NOTHING''',
+                    (chave, operacao, revisao, referencia, digest, numero))
+                if insercao.rowcount == 0:
+                    return False
+                identificador = insercao.lastrowid
+            self._posses[chave, operacao] = (identificador, trava)
+            return True
+        finally:
+            if (chave, operacao) not in self._posses:
+                trava.close()
+
+    def pendentes(self) -> list[Pendencia]:
+        with self._sessao() as db:
+            linhas = db.execute("SELECT * FROM intencoes WHERE etapa <> 'concluida' ORDER BY id").fetchall()
+        return [Pendencia(**linha) for linha in linhas]
+
+    def reivindicar(self, pendencia: Pendencia) -> bool:
+        """Reserva a retomada para um único processo. Releia a ficha antes de agir."""
+        chave = (pendencia.chave, pendencia.operacao)
+        if chave in self._posses:
+            return False
+        trava = self._travar(*chave)
+        if trava is None:
+            return False
+        try:
+            with self._sessao(escrita=True) as db:
+                mudou = db.execute('''UPDATE intencoes SET versao = versao + 1
+                    WHERE id = ? AND chave = ? AND operacao = ? AND versao = ? AND etapa <> 'concluida' ''',
+                    (pendencia.id, *chave, pendencia.versao))
+                if mudou.rowcount == 0:
+                    return False
+            self._posses[chave] = (pendencia.id, trava)
+            return True
+        finally:
+            if chave not in self._posses:
+                trava.close()
+
+    def anotar(self, chave: str, etapa: str, numero: str | None, *, operacao: str | None = None) -> None:
+        """Marca uma gravação como incerta ou conferida e libera sua trava."""
+        if etapa not in ('incerta', 'concluida') or (numero is not None and not re.fullmatch(r'[0-9]+', numero)):
+            raise ValueError('Etapa ou número de venda inválido.')
+        posses = [par for par in self._posses if par[0] == chave and (operacao is None or par[1] == operacao)]
+        if len(posses) != 1:
+            raise ValueError('A atualização exige uma reivindicação local inequívoca.')
+        [par] = posses
+        identificador, trava = self._posses[par]
+        with self._sessao(escrita=True) as db:
+            mudou = db.execute('''UPDATE intencoes SET etapa = ?, numero = COALESCE(?, numero), versao = versao + 1
+                WHERE id = ? AND etapa <> 'concluida'
+                AND (numero IS NULL OR ? IS NULL OR numero = ?)
+                AND (? <> 'concluida' OR COALESCE(?, numero) IS NOT NULL)''',
+                (etapa, numero, identificador, numero, numero, etapa, numero))
+            if mudou.rowcount == 0:
+                raise ValueError('A atualização exige um número confirmado e coerente com a intenção.')
+        del self._posses[par]
+        trava.close()
+
+    def reconciliar(self, pendencia: Pendencia, numero: str) -> bool:
+        """Finaliza uma pendência após verificar a ficha sem reenviar a operação."""
+        if not self.reivindicar(pendencia):
+            return False
+        par = pendencia.chave, pendencia.operacao
+        try:
+            self.anotar(pendencia.chave, 'concluida', numero, operacao=pendencia.operacao)
+        except Exception:
+            _, trava = self._posses.pop(par)
+            trava.close()
+            raise
+        return True
+
+    def fechar(self) -> None:
+        """Libera as travas locais, preservando intenções ainda pendentes."""
+        for _, trava in self._posses.values():
+            trava.close()
+        self._posses.clear()
