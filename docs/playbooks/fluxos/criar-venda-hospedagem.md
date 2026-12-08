@@ -15,7 +15,7 @@ flowchart TD
   E -->|Tudo resolvido| G["Gil revisa os dados e as diárias no PaxPro"]
 ```
 
-Em 07/12/2026, Guilherme autorizou salvar uma única venda fictícia na conta da Gil para verificar a gravação e a reabertura. O registro permanece no histórico da agência. [Procedimento de revisão](../README.md)
+A autorização de 07/12/2026 cobriu uma única venda fictícia na conta da Gil para verificar a gravação e a reabertura. O registro permanece no histórico da agência. [Procedimento de revisão](../README.md)
 
 ```mermaid
 flowchart TD
@@ -61,7 +61,7 @@ O [inventário de campos da tela](../../paxpro/vendas/nova-venda.md#campos-sinal
 | --- | --- | --- |
 | Selecionar os cadastros | Nas duas fichas, a busca permitiu selecionar fornecedor, hotel, categoria e regime. Os quatro nomes continuaram correspondendo às opções escolhidas após o restante do preenchimento. | Validar com Gil o que ela faz quando o nome do e-mail é abreviado ou corresponde a mais de um cadastro. |
 | **A · Entrada e saída informadas** | Os dois campos de data começaram vazios. Ao selecionar a entrada em **10/01**, a saída passou a **10/01**. Após selecionar **13/01** no check-out, a tela exibiu **3** diárias. | A gravação e a reabertura deste caso estão documentadas abaixo. |
-| **B · Saída ausente no e-mail** | Em outro formulário vazio, foi selecionada apenas a entrada em **10/01**. Ao terminar a ficha, o check-out exibia **10/01/2027** e **Diária(s)** estava vazio. Isso ocorreu sem informar uma data de saída. | Guilherme confirmou a regra de validar os dados necessários. A ferramenta deve sinalizar a falta da saída e aguardar a data confirmada por Gil antes de considerar a ficha pronta. Implementação e teste dessa mensagem pendentes. |
+| **B · Saída ausente no e-mail** | Em outro formulário vazio, foi selecionada apenas a entrada em **10/01**. Ao terminar a ficha, o check-out exibia **10/01/2027** e **Diária(s)** estava vazio. Isso ocorreu sem informar uma data de saída. | Pela regra de validação aprovada, a ferramenta deve sinalizar a falta da saída e aguardar a data confirmada por Gil antes de considerar a ficha pronta. Implementação e teste dessa mensagem pendentes. |
 | Sair dos dois rascunhos | Em ambos os casos, **Voltar** abriu a confirmação de descarte e devolveu ao painel de Vendas. | A extração automática do texto e a mensagem de pendência da ferramenta continuam por testar. |
 
 Uma tentativa de localizar o hotel pelo nome inteiro atingiu o tempo limite de espera. Ao repetir a busca pelo prefixo e conferir a correspondência completa na lista, a seleção funcionou. O fluxo proposto deve aguardar uma opção identificável antes de avançar. [Teste anterior das datas e da busca de hotel](../../paxpro/vendas/hospedagem.md#campos-e-comportamento-observado)
@@ -77,4 +77,4 @@ Uma tentativa de localizar o hotel pelo nome inteiro atingiu o tempo limite de e
 
 Em uma execução futura, se o resultado do salvamento for incerto, buscar o localizador e conferir a ficha antes de repetir a operação. Isso evita duplicar a venda se a gravação tiver sido concluída.
 
-O caminho de criação e reabertura foi validado na interface com Playwright. O fluxo segue **Em revisão** para Guilherme avaliar o resultado antes da publicação do playbook. Na rotina da agência, falta confirmar com Gil quando se abre uma venda do zero, como ela identifica o comprador e quais valores precisa lançar para o financeiro. [Escopo da demo que parte de uma venda existente](../../specs/hospedagem-paxpro.md)
+O caminho de criação e reabertura foi validado na interface com Playwright. O fluxo segue **Em revisão** até a aprovação do resultado para publicação do playbook. Na rotina da agência, falta confirmar com Gil quando se abre uma venda do zero, como ela identifica o comprador e quais valores precisa lançar para o financeiro. [Escopo da demo que parte de uma venda existente](../../specs/hospedagem-paxpro.md)

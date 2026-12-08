@@ -1,6 +1,6 @@
 # Como transformar um fluxo do PaxPro em playbook
 
-Primeiro desenhamos o que acontece com a venda. Depois conferimos esse desenho com as fontes e revisamos as decisões com Guilherme. **Só o fluxo confirmado vira playbook.** Usamos a `playbook-creator` nessa última etapa, para que outra pessoa consiga repetir a operação e reconhecer o resultado.
+Primeiro desenhamos o que acontece com a venda. Depois conferimos esse desenho com as fontes e revisamos as decisões antes de aprovar o fluxo. **Só o fluxo confirmado vira playbook.** Usamos a `playbook-creator` nessa última etapa, para que outra pessoa consiga repetir a operação e reconhecer o resultado.
 
 ```mermaid
 flowchart TD
@@ -31,11 +31,11 @@ Comparar cada passo do desenho com a fonte disponível. A tabela abaixo mostra c
 
 | Passo ou decisão | O que deve acontecer | Evidência e data | O que falta confirmar |
 | --- | --- | --- | --- |
-| Salvar uma nova hospedagem | A busca localiza a venda gravada e ela reabre com os dados conferidos | Em 07/12/2026, a busca pelo localizador encontrou a venda fictícia 127 e a ficha reabriu com os 12 campos conferidos. | Revisar com Guilherme o resultado e a regra para identificar o responsável pela compra. |
+| Salvar uma nova hospedagem | A busca localiza a venda gravada e ela reabre com os dados conferidos | Em 07/12/2026, a busca pelo localizador encontrou a venda fictícia 127 e a ficha reabriu com os 12 campos conferidos. | Revisar o resultado e a regra para identificar o responsável pela compra. |
 
 Indicar se a evidência vem **do treinamento**, **da tela atual**, **de um teste concluído** ou **do relato de Gil**. A aula pode explicar o caminho. Para registrar que o teste passou, precisamos ter observado o resultado final. Quando a dúvida for sobre o trabalho da agência, como quem lança os valores usados por Denise, levar a pergunta à Gil no momento combinado.
 
-Revisar o desenho com Guilherme. Registrar a data, quem confirmou e quais caminhos foram confirmados. Se houver uma dúvida que mude a ação ou o resultado, manter aquele caminho **Em revisão** e voltar ao desenho. Conferir o fluxo é uma decisão sobre a documentação. Executar ações em uma venda real depende da autorização para aquela operação.
+Submeter o desenho à revisão antes de publicar. Registrar a data e quais caminhos receberam aprovação. Se houver uma dúvida que mude a ação ou o resultado, manter aquele caminho **Em revisão** e voltar ao desenho. Conferir o fluxo é uma decisão sobre a documentação. Executar ações em uma venda real depende da autorização para aquela operação.
 
 ## 3. Aplicar a playbook-creator e publicar
 

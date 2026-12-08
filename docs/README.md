@@ -1,6 +1,8 @@
 # Documentação do piloto PaxPro
 
-Comece pela [especificação de lançamento de hospedagem](specs/hospedagem-paxpro.md). Ela identifica o fluxo escolhido para a demonstração, os cenários de aceite e as perguntas que Guilherme ainda precisa validar com Gil.
+Comece pela [especificação de lançamento de hospedagem](specs/hospedagem-paxpro.md). Ela identifica o fluxo escolhido para a demonstração, os cenários de aceite e as perguntas em aberto para a conversa com Gil.
+
+Registre decisões internas pelo conteúdo e pela data, sem atribuição pessoal. Ao documentar o tempo gasto pela agência, indique a tarefa e o trecho da call ou a medição que sustenta o número.
 
 | Local | O que registrar | Quando atualizar |
 | --- | --- | --- |
