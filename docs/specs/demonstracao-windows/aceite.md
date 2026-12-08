@@ -21,7 +21,11 @@ A primeira instalação pausou ao ler o estado ativo **Ainda não embarcado**. O
 
 Na conversa, **Cancele essa venda** abriu a revisão com número, título, hóspede, hotel, datas e localizador. Ao receber **Sim, pode cancelar a venda 132.**, o aplicativo reapresentou a pergunta. Com a resposta **Sim**, conferiu os dois financeiros sem títulos, cancelou a hospedagem e obteve sucesso no salvamento final. A conversa confirmou **Venda 132 conferida no histórico: CANCELADA**. Uma busca independente pelo número retornou o mesmo título e status. [Conversa no aplicativo instalado](imagens/cancelamento-132-app.png) · [Cartão cancelado no PaxPro](imagens/cancelamento-132-paxpro.png)
 
-O instalador final está em `dist\PaxProDemo-Setup.exe`, com SHA-256 `71927D59269E83444182A4238E508D44ED6185E660B0BDBED1D4398C42A4FBB8`. O recibo de criação foi obtido antes da reinstalação. A identificação da duplicata e o cancelamento foram verificados na compilação final. Os ensaios históricos dos playbooks estão nas especificações de [criação](../criar-venda-hospedagem/spec.md) e [cancelamento](../cancelar-venda-de-teste/spec.md).
+O instalador 0.1.0 que cancelou a venda tinha SHA-256 `71927D59269E83444182A4238E508D44ED6185E660B0BDBED1D4398C42A4FBB8`. O recibo de criação foi obtido antes da reinstalação. A identificação da duplicata e o cancelamento foram verificados após a reinstalação. Os ensaios históricos dos playbooks estão nas especificações de [criação](../criar-venda-hospedagem/spec.md) e [cancelamento](../cancelar-venda-de-teste/spec.md).
+
+### Correção de recuperação de recibos na versão 0.1.1
+
+O aplicativo passa a registrar, na conclusão de uma criação, o hash da identidade conferida do item, do viajante e do contato. Ao reapresentar o e-mail, uma mudança de posição do item ou de um desses identificadores mantém a venda como duplicata informativa. O mesmo vale para criações anteriores que não registraram essa identidade. As capturas da venda 132 acima documentam a execução com a versão 0.1.0.
 
 ## Avaliação pela agência
 

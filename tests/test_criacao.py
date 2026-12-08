@@ -108,7 +108,8 @@ def candidata(fluxo, turno, escolha):
     return fluxo.responder(Resposta(tipo="candidata", candidata=escolha), turno.revisao)
 
 
-@pytest.mark.parametrize("divergencia", [None, "documento", "cadastro", "titulo", "numero", "conta"])
+@pytest.mark.parametrize("divergencia", [None, "documento", "cadastro", "titulo", "numero", "conta",
+                                         "posicao_item", "id_viajante", "id_contato"])
 def test_reabrir_app_so_recupera_recibo_da_propria_confirmacao(ambiente, divergencia):
     fluxo, pax, registro = ambiente
     dados = confirmacao()
@@ -124,12 +125,40 @@ def test_reabrir_app_so_recupera_recibo_da_propria_confirmacao(ambiente, diverge
         pax.vendas["321"] = replace(salva, numero="322")
     elif divergencia == "conta":
         pax.conta = "Outra agência"
+    elif divergencia in ("posicao_item", "id_viajante", "id_contato"):
+        pax.vendas["321"] = replace(salva, **{divergencia: "999"})
     turno = Criacao(pax, registro).iniciar(dados)
     assert pax.gravacoes == 1
     if divergencia:
         assert turno.recibo is None
     else:
         assert turno.recibo == original and "já está cadastrada" in turno.mensagem
+
+
+def test_reabrir_app_criacao_legada_sem_identidade_mantem_duplicata(ambiente):
+    from paxpro_demo.registro import chave_operacao, digest_revisao
+    _, pax, registro = ambiente
+    dados = confirmacao()
+    salva = pax.vendas["321"] = ficha("321", dados)
+    chave = chave_operacao(pax.conta, "A")
+    assert registro.iniciar(chave, "criar", "antiga", referencia="A", digest=digest_revisao(salva.revisao))
+    registro.anotar(chave, "concluida", "321")
+    turno = Criacao(pax, registro).iniciar(dados)
+    assert "já está cadastrada" in turno.mensagem and "321" in turno.mensagem
+    assert turno.recibo is None and pax.gravacoes == 0
+
+
+@pytest.mark.parametrize("campo", ["id_viajante", "id_contato", "posicao_item"])
+def test_criacao_sem_identificador_nao_oferece_recibo_ao_reabrir(ambiente, monkeypatch, campo):
+    fluxo, pax, registro = ambiente
+    ler = pax.ler
+    monkeypatch.setattr(pax, "ler", lambda numero: replace(ler(numero), **{campo: ""}))
+    dados = confirmacao()
+    criada = aprovar(fluxo, fluxo.iniciar(dados))
+    assert "321 criada e conferida" in criada.mensagem and criada.recibo is None
+    reaberta = Criacao(pax, registro).iniciar(dados)
+    assert "já está cadastrada" in reaberta.mensagem and reaberta.recibo is None
+    assert pax.gravacoes == 1
 
 
 def test_corrigir_localizador_e_aprovar_uma_vez(ambiente):

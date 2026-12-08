@@ -1,4 +1,5 @@
 from datetime import date
+from hashlib import sha256
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -94,6 +95,11 @@ class Recibo(BaseModel):
     id_viajante: str | None
     id_contato: str | None
     digest: str
+
+    def hash_alvo(self) -> str:
+        """Identifica a venda, o item e o contato mesmo quando o PaxPro recalcula a tarifa."""
+        dados = self.model_dump_json(exclude={"digest"})
+        return sha256(dados.encode("utf-8")).hexdigest()
 
 
 class Turno(BaseModel):

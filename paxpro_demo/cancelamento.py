@@ -13,13 +13,8 @@ def _hash(texto: str) -> str:
     return sha256(texto.encode("utf-8")).hexdigest()
 
 
-def _alvo(r: Recibo) -> str:
-    # Estes campos continuam identificando a ficha mesmo quando o PaxPro recalcula a tarifa.
-    return _hash(r.model_dump_json(exclude={"digest"}))
-
-
 def _conferir_item(e: EstadoItem, alvo: str, digest: str, fase: str | None) -> Recibo:
-    if _alvo(e.recibo) != alvo:
+    if e.recibo.hash_alvo() != alvo:
         raise PaxProErro("A hospedagem ou o viajante diverge do recibo aprovado.")
     if e.reabrir and (not e.desabilitado or fase != "cancelar_item"):
         raise PaxProErro("O estado do produto diverge da etapa registrada.")
@@ -68,7 +63,7 @@ class Cancelamento:
         chave = chave_operacao(self.conta, recibo.numero)
         for p in self.registro.pendentes():
             if (p.chave == chave and p.operacao == "cancelar" and p.digest == recibo.digest
-                    and p.titulo_hash == _hash(recibo.titulo) and p.alvo_hash == _alvo(recibo)):
+                    and p.titulo_hash == _hash(recibo.titulo) and p.alvo_hash == recibo.hash_alvo()):
                 self.registro.reconciliar(p, recibo.numero)
         return self._mostrar(f"Venda {recibo.numero} já consta como CANCELADA no PaxPro.")
 
@@ -102,7 +97,7 @@ class Cancelamento:
             return self._mostrar(self.turno.mensagem, self.turno.pergunta)
         self.recibo = None
         chave = chave_operacao(self.conta, r.numero)
-        titulo, alvo = _hash(r.titulo), _alvo(r)
+        titulo, alvo = _hash(r.titulo), r.hash_alvo()
         try:
             c = self._cartao(r.numero, titulo)
             if c.status == "CANCELADA":

@@ -54,6 +54,30 @@ def test_dois_escritores_e_reinicio(tmp_path):
     assert reiniciado.ultima_concluida(chave, 'criar').numero == '127'
 
 
+def test_conclusao_grava_hash_original_e_numero_atomicamente(tmp_path):
+    import sqlite3
+    from contextlib import closing
+    caminho = tmp_path / "registro.db"
+    chave = chave_operacao("Demo", "A")
+    reg = Registro(caminho)
+    assert reg.iniciar(chave, "criar", "r1", referencia="A", digest=DIGEST)
+    reg.anotar(chave, "incerta", "321")
+    with closing(sqlite3.connect(caminho)) as db, db:
+        db.execute("""CREATE TRIGGER exigir_identidade_original BEFORE UPDATE ON intencoes
+            WHEN (NEW.etapa = 'concluida') != (NEW.alvo_hash IS NOT NULL)
+            BEGIN SELECT RAISE(ABORT, 'identidade fora da conclusão'); END""")
+    alvo = "a" * 64
+    [pendencia] = reg.pendentes()
+    with pytest.raises(ValueError):
+        reg.reconciliar(pendencia, "322", alvo_criacao=alvo)
+    [pendencia] = reg.pendentes()
+    assert pendencia.etapa == "incerta" and pendencia.alvo_hash is None
+    assert reg.reconciliar(pendencia, "321", alvo_criacao=alvo)
+    reg.fechar()
+    concluida = Registro(caminho).ultima_concluida(chave, "criar")
+    assert (concluida.numero, concluida.alvo_hash, concluida.etapa) == ("321", alvo, "concluida")
+
+
 def test_reivindicacoes_atomicas_por_conta_referencia_e_operacao(tmp_path):
     caminho = tmp_path / 'journal.sqlite3'
     Registro(caminho)

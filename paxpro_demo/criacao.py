@@ -152,13 +152,15 @@ class Criacao:
         self._anteriores = {_digest_da_tela(f.revisao) for f in self._candidatas}
         if anterior and anterior.numero not in {f.numero for f in self._candidatas}:
             return self._pendente()
-        if anterior and len(self._candidatas) == 1:
+        if anterior and anterior.alvo_hash and len(self._candidatas) == 1:
             ficha, = self._candidatas
             if (ficha.numero == anterior.numero and ficha.titulo == ficha.revisao.titulo == "TESTE " + h.localizador
                     and ficha.dados.itens[0].localizador == h.localizador
                     and anterior.digest in self._anteriores and self._documento_confere(ficha, anterior)
                     and ficha.estado and ficha.estado.casefold() != "cancelada"):
-                return self._existente(ficha, recibo=self._recibo(ficha, anterior))
+                recibo = self._recibo(ficha, anterior)
+                if recibo and recibo.hash_alvo() == anterior.alvo_hash:
+                    return self._existente(ficha, recibo=recibo)
         return self._avaliar_candidatas()
 
     def _documento_confere(self, ficha: Ficha, registro: Pendencia) -> bool:
@@ -327,9 +329,13 @@ class Criacao:
         if len(conferidas) != 1:
             return None
         f, = conferidas
-        return f if self.registro.reconciliar(pendencia, f.numero) else None
+        recibo = self._recibo(f, pendencia)
+        alvo = recibo.hash_alvo() if recibo else None
+        return f if self.registro.reconciliar(pendencia, f.numero, alvo_criacao=alvo) else None
 
-    def _recibo(self, f: Ficha, pendencia: Pendencia) -> Recibo:
+    def _recibo(self, f: Ficha, pendencia: Pendencia) -> Recibo | None:
+        if not all(valor and valor.strip() for valor in (f.posicao_item, f.id_viajante, f.id_contato)):
+            return None
         h = f.dados.itens[0]
         return Recibo(
             conta=self.conta, numero=f.numero, titulo=f.titulo, localizador=h.localizador,

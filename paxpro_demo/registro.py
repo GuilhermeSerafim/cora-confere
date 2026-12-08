@@ -182,6 +182,8 @@ class Registro:
             raise ValueError('Operação ou hash da revisão inválido.')
         if any(v is not None and not re.fullmatch(r'[0-9a-f]{64}', v) for v in (titulo_hash, alvo_hash)):
             raise ValueError('Identidade de cancelamento inválida.')
+        if operacao == 'criar' and alvo_hash is not None:
+            raise ValueError('A identidade da criação depende da ficha reaberta.')
         referencia = referencia.strip()
         numero = referencia if operacao == 'cancelar' else None
         if numero is not None and not re.fullmatch(r'[0-9]+', numero):
@@ -304,7 +306,8 @@ class Registro:
             db.execute('''UPDATE intencoes SET fase = ?, etapa = 'iniciada', versao = versao + 1
                           WHERE id = ?''', (fase, identificador))
 
-    def anotar(self, chave: str, etapa: str, numero: str | None, *, operacao: str | None = None) -> None:
+    def anotar(self, chave: str, etapa: str, numero: str | None, *, operacao: str | None = None,
+               alvo_criacao: str | None = None) -> None:
         """Marca uma gravação como incerta ou conferida e libera sua trava."""
         if etapa not in ('incerta', 'concluida') or (numero is not None and not re.fullmatch(r'[0-9]+', numero)):
             raise ValueError('Etapa ou número de venda inválido.')
@@ -312,25 +315,29 @@ class Registro:
         if len(posses) != 1:
             raise ValueError('A atualização exige uma reivindicação local inequívoca.')
         [par] = posses
+        if alvo_criacao is not None and (par[1] != 'criar' or etapa != 'concluida'
+                                         or not re.fullmatch(r'[0-9a-f]{64}', alvo_criacao)):
+            raise ValueError('A identidade original só pode ser registrada ao concluir a criação.')
         identificador, trava = self._posses[par]
         with self._sessao(escrita=True) as db:
-            mudou = db.execute('''UPDATE intencoes SET etapa = ?, numero = COALESCE(?, numero), versao = versao + 1
+            mudou = db.execute('''UPDATE intencoes SET etapa = ?, numero = COALESCE(?, numero),
+                    alvo_hash = COALESCE(?, alvo_hash), versao = versao + 1
                 WHERE id = ? AND etapa <> 'concluida'
                 AND (numero IS NULL OR ? IS NULL OR numero = ?)
                 AND (? <> 'concluida' OR COALESCE(?, numero) IS NOT NULL)''',
-                (etapa, numero, identificador, numero, numero, etapa, numero))
+                (etapa, numero, alvo_criacao, identificador, numero, numero, etapa, numero))
             if mudou.rowcount == 0:
                 raise ValueError('A atualização exige um número confirmado e coerente com a intenção.')
         del self._posses[par]
         trava.close()
 
-    def reconciliar(self, pendencia: Pendencia, numero: str) -> bool:
+    def reconciliar(self, pendencia: Pendencia, numero: str, *, alvo_criacao: str | None = None) -> bool:
         """Finaliza uma pendência após verificar a ficha sem reenviar a operação."""
         if not self._reivindicar(pendencia, somente_conferencia=True):
             return False
         par = pendencia.chave, pendencia.operacao
         try:
-            self.anotar(pendencia.chave, 'concluida', numero, operacao=pendencia.operacao)
+            self.anotar(pendencia.chave, 'concluida', numero, operacao=pendencia.operacao, alvo_criacao=alvo_criacao)
         except Exception:
             _, trava = self._posses.pop(par)
             trava.close()
