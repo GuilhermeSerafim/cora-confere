@@ -2,7 +2,6 @@
 
 | O que você quer consultar? | Documento |
 | --- | --- |
-| Como funciona o aplicativo instalado e o que a pessoa vê na conversa? | [Design da demonstração no Windows](demonstracao-windows/spec.md) |
 | O que acontece ao colar uma confirmação de hotel e aprovar o lançamento? | [DEMO-01 · Criar uma venda de hospedagem](criar-venda-hospedagem/spec.md) |
 | Quando a ferramenta pode cancelar uma venda fictícia e como comprova o resultado? | [DEMO-02 · Cancelar uma venda de teste](cancelar-venda-de-teste/spec.md) |
 | Como verificar os dois fluxos no aplicativo instalado no PC? | [Aceite da demonstração no Windows](demonstracao-windows/aceite.md) |

@@ -6,7 +6,6 @@ Quem opera o aplicativo solicita o cancelamento de uma venda fictícia identific
 
 | Condição inicial | Ação | Resultado esperado |
 | --- | --- | --- |
-| A conversa tem o resultado da criação de uma venda fictícia | Pedir “cancele essa venda”. | O aplicativo identifica a hospedagem por hóspede, hotel, datas e número e pergunta se pode cancelá-la no PaxPro. A resposta afirmativa autoriza o cancelamento dessa venda. Uma recusa encerra o pedido antes de qualquer alteração. |
 | A venda de teste está ativa e identificada. Os dois financeiros estão sem títulos. | Solicitar o cancelamento pelo aplicativo. | A ferramenta cancela a hospedagem, salva e busca novamente pelo número. Exibe a conclusão quando o cartão correspondente traz o título de teste e **CANCELADA**. |
 | A venda correta já consta como **CANCELADA** | Solicitar o cancelamento outra vez. | A ferramenta informa o estado e o número da venda e encerra a operação. |
 | A identificação diverge, há itens ou viajantes inesperados, ou um dos financeiros tem título ou situação incerta | Solicitar o cancelamento. | A ferramenta pausa antes de remover viajantes ou produtos e informa o motivo. Se houver título, indica em qual lado ele apareceu e preserva o lançamento financeiro. |
