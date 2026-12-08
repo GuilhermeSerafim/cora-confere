@@ -28,7 +28,8 @@ explícito. Não deduza sobrenome, ano, saída, número nem outros dados ausente
 Use null para cada campo ausente ou incerto e listas vazias quando não houver
 itens ou viajantes. Para cada valor, cite em fonte um trecho literal que o
 comprove. Preserve o texto original dos valores, exceto datas, que devem usar
-AAAA-MM-DD. Em datas de intervalo, cite o trecho completo com dia, mês e ano.
+AAAA-MM-DD. Cite apenas a data em questão. Cite o intervalo completo quando
+mês ou ano forem compartilhados.
 Em tarifa_brl use o valor total para o período, em BRL, reproduzindo literalmente
 o montante e a moeda quando constar. Cite ambos em fonte. Não converta moeda nem
 calcule totais a partir de diárias. Zero precisa estar expresso no texto.
@@ -46,8 +47,9 @@ candidata com a referência mostrada, ou mesma, outra ou nenhuma quando couber.
 Em alteracoes, liste apenas os campos que a resposta muda explicitamente. Cite
 em fonte um trecho literal da resposta que comprove a mudança. Para uma remoção
 explícita use null ou, para viajantes, uma lista vazia. Conserve os papéis de
-viajante e comprador. Para datas use AAAA-MM-DD e cite o trecho com a data. Para
-tarifa_brl copie o valor total em BRL com a moeda quando constar, sem calcular
+viajante e comprador. Use duvida se a troca de pessoa exigir o nome completo e a
+mensagem trouxer só parte dele. Em datas use AAAA-MM-DD e cite a data em questão.
+Em tarifa_brl copie o total em BRL com a moeda quando constar, sem calcular
 por diária nem converter moeda. Deixe alteracoes vazio fora de correcao e
 candidata null fora de seleção de candidata.
 """
@@ -58,6 +60,31 @@ _VALOR_BRL = re.compile(
     r"(?:,(?P<centavos>[0-9]{1,2}))?(?:\s*(?:BRL|reais?))?",
     re.IGNORECASE,
 )
+
+
+_MESES = {
+    nome: numero
+    for numero, nome in enumerate(
+        "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split(),
+        start=1,
+    )
+}
+_DATA_BR = (
+    r"(?P<dia>[0-9]{1,2})(?:(?P<separador>[/.-])(?P<mes>[0-9]{1,2})(?P=separador)"
+    rf"|\s+de\s+(?P<mes_extenso>{'|'.join(_MESES)})\s+de\s+)(?P<ano>[0-9]{{4}})"
+)
+_DATA_INDIVIDUAL = re.compile(rf"(?<![\w/])(?:{_DATA_ISO.pattern}|{_DATA_BR})(?![\w/])", re.IGNORECASE)
+_INTERVALO = re.compile(
+    r"(?<![\w/])(?P<inicio>[0-9]{1,2})(?:/(?P<mes_inicio>[0-9]{1,2}))?"
+    rf"\s*(?:a\b|até\b|[-–—])\s*{_DATA_BR}(?![\w/])",
+    re.IGNORECASE,
+)
+_OUTRA_MOEDA = r"(?:USD|EUR|GBP|CAD|AUD|ARS|JPY|CLP|MXN|CNY|CHF|COP|UYU|PEN)"
+_PREFIXO_INCOMPATIVEL = re.compile(
+    rf"(?:[-−+]|(?:US|CA|AU|HK|NZ)\$|(?<!\w)\$|[€£¥]|(?<!\w){_OUTRA_MOEDA})[^\S\r\n]*$",
+    re.IGNORECASE,
+)
+_SUFIXO_INCOMPATIVEL = re.compile(rf"^[^\S\r\n]*(?:{_OUTRA_MOEDA}\b|[€£¥])", re.IGNORECASE)
 
 
 class ErroInterpretacao(Exception):
@@ -114,24 +141,67 @@ def _validar_fonte(fonte: str, texto: str) -> None:
         raise ValueError("A evidência precisa constar no texto original.")
 
 
-def _valor(campo: Campo | Literal["nome", "sobrenome"], valor: str, fonte: str) -> str | date | int:
+def _data_brasileira(trecho: re.Match[str]) -> date:
+    mes = int(trecho["mes"]) if trecho["mes"] else _MESES[trecho["mes_extenso"].lower()]
+    return date(int(trecho["ano"]), mes, int(trecho["dia"]))
+
+
+def _datas_no_trecho(campo: CampoData, texto: str, inicio: int, fim: int) -> set[date]:
+    intervalos = {
+        intervalo.start("dia"): intervalo
+        for intervalo in _INTERVALO.finditer(texto)
+        if inicio <= intervalo.start("dia") and intervalo.end() <= fim
+    }
+    datas = {
+        date.fromisoformat(trecho[0]) if trecho["dia"] is None else _data_brasileira(trecho)
+        for trecho in _DATA_INDIVIDUAL.finditer(texto, inicio)
+        if trecho.end() <= fim and trecho.start() not in intervalos
+    }
+    for intervalo in intervalos.values():
+        saida = _data_brasileira(intervalo)
+        if campo == "saida":
+            datas.add(saida)
+        if campo == "entrada" and inicio <= intervalo.start():
+            mes = int(intervalo["mes_inicio"]) if intervalo["mes_inicio"] else saida.month
+            entrada = date(saida.year, mes, int(intervalo["inicio"]))
+            if entrada < saida:
+                datas.add(entrada)
+    return datas
+
+
+def _tarifa_inteira_no_trecho(valor: str, texto: str, inicio: int, fim: int) -> bool:
+    ocorrencias = re.compile(rf"(?<![\w,.+\-−]){re.escape(valor)}(?!\w|[,.][0-9])")
+    return any(
+        trecho.end() <= fim
+        and not _PREFIXO_INCOMPATIVEL.search(texto[:trecho.start()])
+        and not _SUFIXO_INCOMPATIVEL.match(texto[trecho.end():])
+        for trecho in ocorrencias.finditer(texto, inicio)
+    )
+
+
+def _valor(
+    campo: Campo | Literal["nome", "sobrenome"], valor: str, fonte: str, texto: str,
+) -> str | date | int:
     valor = valor.strip()
     if campo in ("emissao", "entrada", "saida"):
         if not _DATA_ISO.fullmatch(valor):
             raise ValueError("A data deve usar AAAA-MM-DD.")
-        return date.fromisoformat(valor)
+        data = date.fromisoformat(valor)
+        if not all(
+            _datas_no_trecho(campo, texto, trecho.start(), trecho.end()) == {data}
+            for trecho in re.finditer(re.escape(fonte), texto)
+        ):
+            raise ValueError("A data precisa corresponder ao trecho de origem.")
+        return data
     if not valor or valor not in fonte:
         raise ValueError("O valor precisa constar no trecho de origem.")
     if campo == "tarifa_centavos":
         partes = _VALOR_BRL.fullmatch(valor)
-        inteiro_na_fonte = re.search(rf"(?<![0-9,.+\-]){re.escape(valor)}(?![0-9]|[,.][0-9])", fonte)
-        outra_moeda = re.search(
-            rf"(?:US\$|USD|EUR|GBP|€|£)\s*{re.escape(valor)}|{re.escape(valor)}\s*(?:USD|EUR|GBP)\b",
-            fonte,
-            re.IGNORECASE,
-        )
-        if partes is None or inteiro_na_fonte is None or outra_moeda:
-            raise ValueError("A tarifa precisa ser um valor não negativo em BRL.")
+        if partes is None or not all(
+            _tarifa_inteira_no_trecho(valor, texto, trecho.start(), trecho.end())
+            for trecho in re.finditer(re.escape(fonte), texto)
+        ):
+            raise ValueError("A tarifa precisa ser um valor completo e não negativo em BRL.")
         reais = int(partes["reais"].replace(".", ""))
         centavos = int((partes["centavos"] or "").ljust(2, "0"))
         return reais * 100 + centavos
@@ -144,7 +214,7 @@ def _pessoa(extraida: _PessoaExtraida, texto: str) -> Pessoa:
     for nome, campo in extraida:
         if campo is not None:
             _validar_fonte(campo.fonte, texto)
-            valores[nome] = _valor(nome, campo.valor, campo.fonte)
+            valores[nome] = _valor(nome, campo.valor, campo.fonte, texto)
             fontes[nome] = campo.fonte
     return Pessoa(**valores, fontes=fontes)
 
@@ -157,7 +227,7 @@ def _hospedagem(extraida: _HospedagemExtraida, texto: str) -> Hospedagem:
             continue
         nome = "tarifa_centavos" if nome == "tarifa_brl" else nome
         _validar_fonte(campo.fonte, texto)
-        valores[nome] = _valor(nome, campo.valor, campo.fonte)
+        valores[nome] = _valor(nome, campo.valor, campo.fonte, texto)
         fontes[nome] = campo.fonte
     return Hospedagem(
         **valores,
@@ -177,7 +247,7 @@ def _alteracao(extraida: _AlteracaoExtraida, texto: str) -> Alteracao:
     elif valor is None and campo != "viajantes":
         novo_valor = None
     elif isinstance(valor, str) and campo not in ("comprador", "viajantes"):
-        novo_valor = _valor(campo, valor, extraida.fonte)
+        novo_valor = _valor(campo, valor, extraida.fonte, texto)
     else:
         raise ValueError("O valor não corresponde ao campo corrigido.")
     return Alteracao(campo=campo, valor=novo_valor, fonte=extraida.fonte)
@@ -234,6 +304,11 @@ class Interpretador:
             raise ErroInterpretacao("Não foi possível validar a resposta. Reformule a mensagem.") from None
 
 
+def _exigir_nome_completo(anteriores: list[Pessoa], novos: list[Pessoa]) -> None:
+    if any(pessoa.sobrenome for pessoa in anteriores) and any(not pessoa.sobrenome for pessoa in novos):
+        raise ErroInterpretacao("Informe o nome completo da pessoa para confirmar a correção.")
+
+
 def aplicar_correcao(confirmacao: Confirmacao, resposta: Resposta) -> Confirmacao:
     """Aplica as mudanças explícitas sem alterar o objeto original."""
     if resposta.tipo != "correcao":
@@ -243,6 +318,8 @@ def aplicar_correcao(confirmacao: Confirmacao, resposta: Resposta) -> Confirmaca
     mudancas = {}
     for alteracao in resposta.alteracoes:
         if alteracao.campo == "comprador":
+            if confirmacao.comprador is not None and isinstance(alteracao.valor, Pessoa):
+                _exigir_nome_completo([confirmacao.comprador], [alteracao.valor])
             mudancas["comprador"] = alteracao.valor
             mudancas["fontes"] = {**confirmacao.fontes, "comprador": alteracao.fonte}
         else:
@@ -254,7 +331,10 @@ def aplicar_correcao(confirmacao: Confirmacao, resposta: Resposta) -> Confirmaca
                 raise ErroInterpretacao("A correção exige a revisão de uma única hospedagem.")
             item = confirmacao.itens[0]
             dados_item = {**dict(item), **valores, "fontes": {**item.fontes, **fontes}}
-            mudancas["itens"] = [Hospedagem.model_validate(dados_item)]
+            corrigido = Hospedagem.model_validate(dados_item)
+            if "viajantes" in valores:
+                _exigir_nome_completo(item.viajantes, corrigido.viajantes)
+            mudancas["itens"] = [corrigido]
         return Confirmacao.model_validate({**dict(confirmacao), **mudancas})
     except ValidationError:
         raise ErroInterpretacao("A correção é incompatível com a confirmação. Revise os dados.") from None

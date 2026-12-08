@@ -183,3 +183,79 @@ def test_falha_da_api_e_recuperavel_sem_expor_detalhes(cliente_ia, opcoes):
         Interpretador(cliente, "modelo-teste").extrair("dado-ficticio")
     assert "segredo-simulado" not in str(falha.value)
     assert "dado-ficticio" not in str(falha.value)
+
+
+@pytest.mark.parametrize(("valor", "origem", "linha"), [
+    ("840,00", "840,00", "Tarifa total USD 840,00"),
+    ("R$ 840,00", "R$ 840,00", "Tarifa total R$ 840,001"),
+    ("840,00", "840,00", "Taxas R$ 840,00 | Tarifa total USD 840,00"),
+    ("840,00", "840,00", "Tarifa total R$ -840,00"),
+])
+def test_tarifa_e_validada_no_texto_completo(cliente_ia, valor, origem, linha):
+    dados = confirmacao_api()
+    dados["itens"][0]["tarifa_brl"] = campo(valor, origem)
+    with pytest.raises(ErroInterpretacao):
+        extrair(cliente_ia, dados, f"R-123 Hotel Jardim Ana 10 a 13/01/2027 | {linha}")
+
+
+@pytest.mark.parametrize(("origem", "texto"), [
+    ("Hotel Jardim", "Hotel Jardim"),
+    ("10/01/2027", "Entrada em 10/01/2027"),
+    ("10 de janeiro de 2027", "Entrada em 10 de janeiro de 2027"),
+    ("10 a 13/01/2027", "Período: 10 a 13/01/2027"),
+    ("11/01/2027", "Entrada em 111/01/2027"),
+    ("11/01/2027", "Período: 10 a 11/01/2027"),
+    ("Entrada: 11 a 13/01/2027. Emissão: 02/01/2027", "Entrada: 11 a 13/01/2027. Emissão: 02/01/2027"),
+])
+def test_data_normalizada_precisa_corresponder_a_origem(cliente_ia, origem, texto):
+    dados = confirmacao_api()
+    dados["itens"][0].update(entrada=campo("2027-01-11", origem), saida=None)
+    with pytest.raises(ErroInterpretacao):
+        extrair(cliente_ia, dados, f"R-123 Hotel Jardim Ana R$ 840,00 | {texto}")
+
+
+@pytest.mark.parametrize(("fonte", "entrada", "saida"), [
+    ("10–13/01/2027", "2027-01-10", "2027-01-13"),
+    ("10 a 13 de janeiro de 2027", "2027-01-10", "2027-01-13"),
+    ("13 de março de 2027", "2027-03-13", None),
+    ("30/01 a 02/02/2027", "2027-01-30", "2027-02-02"),
+    ("2027-01-11", "2027-01-11", None),
+])
+def test_datas_com_texto_e_intervalo_em_portugues(cliente_ia, fonte, entrada, saida):
+    dados = confirmacao_api()
+    dados["itens"][0].update(
+        entrada=campo(entrada, fonte),
+        saida=campo(saida, fonte) if saida else None,
+    )
+    confirmacao = extrair(cliente_ia, dados, f"R-123 Hotel Jardim Ana R$ 840,00 | {fonte}")
+    assert confirmacao.itens[0].entrada == date.fromisoformat(entrada)
+    assert confirmacao.itens[0].saida == (date.fromisoformat(saida) if saida else None)
+
+
+@pytest.mark.parametrize(("campo_corrigido", "trecho", "correcao"), [
+    ("tarifa_brl", "USD 840,00", campo("840,00")),
+    ("saida", "13 de janeiro de 2027", campo("2027-01-14", "13 de janeiro de 2027")),
+])
+def test_correcao_tem_a_mesma_validacao_da_confirmacao(cliente_ia, campo_corrigido, trecho, correcao):
+    alteracao = {"campo": campo_corrigido, **correcao}
+    cliente, _ = cliente_ia(resposta_api("correcao", alteracoes=[alteracao]))
+    with pytest.raises(ErroInterpretacao):
+        Interpretador(cliente, "modelo-teste").interpretar_resposta(
+            f"Troque {campo_corrigido} para {trecho}.", "O que precisa mudar?",
+        )
+
+
+def test_correcao_incompleta_do_viajante_pede_nome_completo(cliente_ia):
+    dados = confirmacao_api()
+    dados["itens"][0]["viajantes"][0]["sobrenome"] = campo("Silva")
+    original = extrair(cliente_ia, dados, "R-123 Hotel Jardim Ana Silva 10 a 13/01/2027 R$ 840,00")
+    alteracao = {
+        "campo": "viajantes", "valor": [{"nome": campo("Bia"), "sobrenome": None}], "fonte": "Bia",
+    }
+    cliente, _ = cliente_ia(resposta_api("correcao", alteracoes=[alteracao]))
+    resposta = Interpretador(cliente, "modelo-teste").interpretar_resposta(
+        "Troque o nome para Bia.", "Quais dados da viajante precisam mudar?",
+    )
+    with pytest.raises(ErroInterpretacao, match="nome completo"):
+        aplicar_correcao(original, resposta)
+    assert original.itens[0].viajantes[0].sobrenome == "Silva"
