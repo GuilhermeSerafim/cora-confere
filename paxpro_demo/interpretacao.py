@@ -286,7 +286,11 @@ _MONTANTE = re.compile(
     r"(?P<sufixo>\s*(?:reais|real|BRL)\b)?(?!\w|[,.]\d)", re.I,
 )
 _DIARIA_ANTES = re.compile(r"\b(?:di[áa]rias?|noites?)\s*(?:(?:a|de|por)\s+)?[:=]?\s*$", re.I)
-_PRECO_UNITARIO = re.compile(r"\b(?:di[áa]rias?|noites?)\s+(?:a|de|por)\s*$", re.I)
+_PRECO_UNITARIO = re.compile(
+    r"\b(?:di[áa]rias?|noites?)\s+(?:a|de|por)\s*$"
+    r"|\b(?:pre[çc]o|valor|tarifa)\s+(?:unit[áa]ri[oa](?:\s+(?:da|por)\s+(?:di[áa]ria|noite))?"
+    r"|(?:(?:da|de|por)\s+)?(?:di[áa]ria|noite))\s*[:=]?\s*$", re.I,
+)
 _DIARIA_DEPOIS = re.compile(r"^\s*(?:por\s+|/\s*)(?:di[áa]ria|noite)\b", re.I)
 _TOTAL_ANTES = re.compile(
     r"\btotal(?:\s+(?:da|de|do|para\s+[oa])\s+(?:hospedagem|estadia|reserva|per[ií]odo))?\s*[:=]?\s*$", re.I,

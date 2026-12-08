@@ -167,6 +167,19 @@ def test_contagem_de_noites_diverge_das_datas(cliente_ia, precos):
         extrair(cliente_ia, confirmacao_api(), texto)
 
 
+@pytest.mark.parametrize("rotulo", ["Preço por diária", "Valor da diária", "Tarifa por noite", "Preço unitário"])
+def test_preco_rotulado_sem_simbolo(cliente_ia, rotulo):
+    inicio = f"R-123 Hotel Jardim Ana 10 a 13/01/2027. {rotulo}: "
+    total = ". Total da estadia: R$ 840,00."
+    assert extrair(cliente_ia, confirmacao_api(), inicio + "280,00" + total).itens[0].tarifa_centavos == 84000
+    with pytest.raises(ErroInterpretacao, match="preço por diária"):
+        extrair(cliente_ia, confirmacao_api(), inicio + "300,00" + total)
+    dados = confirmacao_api()
+    dados["itens"][0]["tarifa_brl"] = campo("280,00")
+    with pytest.raises(ErroInterpretacao, match="total da estadia"):
+        extrair(cliente_ia, dados, inicio + "280,00")
+
+
 def test_componente_financeiro_identificado_pelo_modelo_bloqueia(cliente_ia):
     dados = confirmacao_api()
     dados["componentes_financeiros"] = [campo("Suplemento sujeito à confirmação")]
