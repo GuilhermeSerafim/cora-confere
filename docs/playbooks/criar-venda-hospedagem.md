@@ -10,7 +10,7 @@ Use este procedimento quando a agência já vendeu a hospedagem e precisa criar 
 
 ```mermaid
 flowchart LR
-  A["Buscar e conferir a reserva"] --> B{"Já existe?"}
+  A["Buscar só pelo localizador"] --> B{"A hospedagem já existe?"}
   B -->|Sim| C["Mostrar qual hospedagem já está cadastrada"]
   B -->|Dúvida| G["Mostrar a diferença e perguntar à Gil"]
   B -->|Não| D["Nova venda → Diária de hospedagem"]
@@ -31,11 +31,11 @@ Use uma sessão do PaxPro na conta certa, com acesso a **Vendas**. Peça à agê
 
 ## 1. Procurar a reserva
 
-Abra **Vendas → Buscar Venda**. Em **Reserva/Localizador**, digite o código da reserva que consta na confirmação do fornecedor. Clique em **Buscar Vendas**. Cada cartão representa uma venda encontrada. A mensagem **Sem mais resultados** indica o fim da lista e também aparece quando há um cartão.
+Gil cola a confirmação. Na conta da agência, a ferramenta abre **Vendas → Buscar Venda**. Antes da busca, remove os filtros que restringem os resultados, caso estejam preenchidos. Por exemplo, limpa **De** e **Até** se houver um período selecionado. Em **Reserva/Localizador**, informa o código da confirmação e confere que ele é o único critério ativo. Só então clica uma vez em **Buscar Vendas**.
 
 ![Filtro usado para buscar a confirmação do fornecedor.](imagens/criar-venda-hospedagem/buscar-reserva.png)
 
-**A busca encontrou uma venda.** No cartão com o número dessa venda, clique em **Editar** para consultar o cadastro existente. Compare o localizador, o hotel, as datas e o viajante com a confirmação recebida.
+**A busca encontrou uma venda.** Cada cartão representa uma venda. No cartão encontrado, clique em **Editar** e compare o localizador, o hotel, as datas e o viajante com a confirmação.
 
 **A hospedagem já está no PaxPro.** Encerre a criação e informe o resultado. Com dados fictícios, a mensagem seria “A hospedagem de Ana Lima no Hotel Aurora, de 10 a 13 de janeiro de 2027, já está cadastrada. Você não precisa lançá-la de novo.” A referência **Venda nº 321 no PaxPro** aparece abaixo. Na ferramenta, use os dados da reserva encontrada.
 
@@ -45,7 +45,7 @@ Se for a mesma, avise que a hospedagem já existe e encerre a criação. Se for 
 
 **Há várias hospedagens parecidas.** Mostre uma opção por hospedagem, com hóspede, hotel e datas. Destaque o dado que distingue as opções e acrescente o localizador se ele ajudar. Inclua **Nenhuma dessas** e **Vou conferir depois**. Deixe o número de cada venda como referência secundária.
 
-**A busca não encontrou nenhuma venda.** Compare o localizador digitado com o da confirmação. Confira se algum filtro, como o período da venda, pode ter ocultado o resultado. Se corrigir o código ou mudar um filtro, clique em **Buscar Vendas** novamente. Se a busca conferida continuar vazia, siga para **Vendas → Nova venda** para iniciar o cadastro.
+**A busca terminou sem encontrar a reserva.** Quando a lista terminar de carregar e mostrar zero cartões, siga para **Vendas → Nova venda → Diária de hospedagem**. O localizador já foi conferido antes da busca. Se o PaxPro der erro ou a lista não carregar, pause antes de criar a venda. A mensagem **Sem mais resultados**, sozinha, também aparece em buscas que encontraram cartões.
 
 ## 2. Iniciar uma nova venda e escolher o produto
 
@@ -89,7 +89,7 @@ Em modo **gravar**, clique em **Salvar venda**. O PaxPro avisa que salvar result
 
 ## 6. Reabrir e conferir o que ficou gravado
 
-Volte a **Vendas → Buscar Venda**. Em **No. Venda**, digite o número que o PaxPro atribuiu ao salvar. Clique em **Buscar Vendas** e confira o número no cartão. Nesse cartão, clique em **Editar** para reabrir a venda que acabou de gravar. Também é possível localizá-la por **Reserva/Localizador**.
+Depois de salvar, volte a **Vendas → Buscar Venda**. Desta vez, a consulta serve para confirmar a gravação. Deixe apenas **No. Venda** preenchido com o número atribuído pelo PaxPro. Clique em **Buscar Vendas**, confira o número no cartão e abra **Editar** para reabrir a venda.
 
 ![Cartão encontrado na busca pela venda fictícia.](imagens/criar-venda-hospedagem/venda-encontrada.png)
 

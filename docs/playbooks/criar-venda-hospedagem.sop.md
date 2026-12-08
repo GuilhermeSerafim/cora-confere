@@ -23,7 +23,7 @@ Create one new PaxPro sale with one lodging item and one traveler from a supplie
 
 ### 1. Procurar a reserva
 
-Read {confirmacao}. Find the supplier's booking reference and the information needed to identify this stay. Open **Vendas → Buscar Venda**. Enter the reference in **Reserva/Localizador** and select **Buscar Vendas**.
+Read {confirmacao} and take the supplier's booking reference from it. In the verified agency account, open **Vendas → Buscar Venda**. Before submitting, remove any other active restrictions, including **De** and **Até** if populated. Set **Reserva/Localizador** to the exact reference. Verify it is the only active criterion and select **Buscar Vendas** once.
 
 **Constraints:**
 
@@ -32,7 +32,7 @@ Read {confirmacao}. Find the supplier's booking reference and the information ne
 - On a single verified existing match, You MUST tell the operator in both modes that the stay is already registered and does not need a second entry. Identify it by the verified guest name, hotel and stay dates. Show the actual PaxPro sale number last as a secondary reference. Record the existing-sale outcome and end before opening a new form.
 - For an uncertain match, You MUST identify the stay in everyday Brazilian Portuguese, show what the email says alongside what PaxPro shows for the differing field, and ask whether it is the same stay. Offer “É a mesma hospedagem”, “É outra hospedagem” and “Vou conferir depois”. With several candidates, show each stay by guest, hotel and dates, highlight the distinguishing detail if available, and offer “Nenhuma dessas” and “Vou conferir depois”. Use only sourced values.
 - You MUST end creation when the operator confirms an existing stay. For a different stay, exclude the rejected candidate and check the remaining results before continuing. If the operator defers or the booking still cannot be identified, keep the run pending. You MUST NOT change an existing sale on the basis of this answer because identifying a booking does not authorize an edit.
-- If the initial search shows zero result cards, You MUST check the reference against the supplier confirmation and the active filters, including the date range. If a search value changes, run **Buscar Vendas** again and evaluate the new results. Proceed to step 2 only when the checked search still returns zero cards and no previous save is pending.
+- If the initial search completes successfully with zero result cards and there is no pending save, You MUST proceed directly to step 2. If the list fails to load or the result is uncertain, You MUST pause before creating a sale. An empty screen while loading is not a completed search.
 - You MUST read any existing checkpoint before starting. If a save was previously attempted, reconcile it using step 6 before another creation.
 - You MUST record the result and stage in `{pasta_execucao}/registro.md`.
 
@@ -82,7 +82,7 @@ In {modo} = `rascunho`, report the form ready for review and end. If the operato
 
 ### 6. Reabrir e conferir
 
-Return to **Vendas → Buscar Venda**. Use **No. Venda** if the number is known or **Reserva/Localizador** if the save outcome is unknown. Select **Buscar Vendas**, confirm the number on the matching card and open **Editar**.
+Return to **Vendas → Buscar Venda** after submission to verify persistence. Use **No. Venda** as the only active criterion if the assigned number is known. For an uncertain save with no number, use **Reserva/Localizador** as the only active criterion. Select **Buscar Vendas**, confirm the matching card and open **Editar**.
 
 **Constraints:**
 
