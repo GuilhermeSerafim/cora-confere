@@ -3,7 +3,7 @@
 ## Escopo da demonstração · 08/12/2026
 
 1. **Criar a venda com uma hospedagem.** Partir de uma confirmação fictícia, conferir os dados, salvar e reabrir a venda pelo número atribuído. O caminho da interface foi testado com a venda 127. [Procedimento de criação](../playbooks/criar-venda-hospedagem.md)
-2. **Cancelar a venda de teste.** O resultado esperado é localizar a mesma venda no histórico com o estado **Cancelada**. O treinamento descreve esse caminho. A execução prática continua pendente. [Fontes do cancelamento](../playbooks/README.md#índice-das-rotinas)
+2. **Cancelar a venda de teste.** Em 08/12/2026, a venda fictícia 127, com uma hospedagem, um viajante e nenhum título financeiro, foi cancelada. A busca pelo número mostrou o mesmo cartão no histórico com o estado **CANCELADA**. O caminho com títulos permanece em revisão. [Procedimento de cancelamento](../playbooks/cancelar-venda-de-teste.md)
 
 **Busca inicial da demonstração.** Gil cola a confirmação. A ferramenta prepara a busca na conta da agência, remove eventuais filtros restritivos e consulta uma única vez pelo localizador. Se a consulta terminar com zero vendas, abre o rascunho de uma nova hospedagem. Se a consulta falhar, mantém o lançamento em pausa. Depois de salvar, busca pelo número atribuído para conferir a gravação. A demonstração de cancelamento usa essa mesma venda de teste.
 
