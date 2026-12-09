@@ -18,6 +18,12 @@ test("galeria após a conversa permite abrir e voltar ao assento",async({page})=
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(janela).toBeFocused();
+  await janela.click();
+  const paisagem = page.getByRole("dialog");
+  await expect(paisagem.getByRole("button")).toHaveCount(0);
+  await paisagem.click();
+  await expect(paisagem).toHaveCount(0);
+  await expect(janela).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
@@ -31,8 +37,6 @@ test("duas janelas trocam de destino e o passeio amplia a foto e retorna", async
   await expect(gallery.getByRole("dialog")).toBeVisible();
   await expect.poll(() => gallery.locator("[data-vista]").evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(1440);
   await expect(gallery.getByRole("dialog")).toHaveCount(0, { timeout: 5500 });
-  await gallery.getByRole("button", { name: "Pausar movimento" }).click();
-  await expect(gallery.getByRole("button", { name: "Retomar movimento" })).toHaveAttribute("aria-pressed", "true");
-  await gallery.getByRole("button", { name: "Rever passeio" }).click();
-  await expect(gallery.locator("[data-place]").first()).toContainText("Atol de Malé do Sul");
+  await expect(gallery.getByRole("button")).toHaveCount(2);
+  await expect(gallery.getByRole("link")).toHaveCount(0);
 });

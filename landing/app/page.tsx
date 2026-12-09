@@ -1,4 +1,5 @@
-import { ArrowUpRight, MessageCircle } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import Image from "next/image";
 import { CabinToSkyFilmHero } from "@/components/ui/cabin-to-sky-film-hero";
 import { ConversaCora } from "@/components/conversa-cora";
 import { GaleriaCora } from "@/components/galeria-cora";
@@ -12,7 +13,6 @@ export default function Home() {
       <CabinToSkyFilmHero />
       <section id="conversa" className="demo-layout" aria-labelledby="titulo-demo">
         <div className="demo-copy">
-          <p className="demo-label"><MessageCircle size={16} aria-hidden /> Demonstração com dados fictícios</p>
           <h2 id="titulo-demo">Uma tarefa nas <em>mãos da Cora.</em></h2>
           <p className="lede">A reserva está no nome da hóspede. Quem comprou foi outra pessoa. Acompanhe a conversa e decida quando a Cora pode lançar a venda.</p>
           <a className="cta" href={whatsapp}>Solicitar demonstração <ArrowUpRight size={18} aria-hidden /></a>
@@ -21,6 +21,9 @@ export default function Home() {
       </section>
       <GaleriaCora />
     </main>
-    <footer><div><span>Cora Confere</span><a href="https://guiler.vercel.app/">Desenvolvido por Guiler</a></div></footer>
+    <footer><div>
+      <Image src="/marca/cora-confere.svg" width={120} height={73} alt="Cora Confere" unoptimized />
+      <a href="https://guiler.vercel.app/">Desenvolvido por Guiler</a>
+    </div></footer>
   </>;
 }

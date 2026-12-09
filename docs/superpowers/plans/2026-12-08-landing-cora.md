@@ -54,7 +54,7 @@ Todos os caminhos abaixo são relativos a `landing/`. Comandos npm são executad
 **Interface.** `ConversaCora()` contém apenas a simulação. `app/page.tsx` monta o componente dentro de `#conversa`, ao lado de um link HTML “Solicitar demonstração”, independente do estado do chat.
 
 - [ ] Em `tests/conversa.spec.ts`, escrever um teste que percorra o fluxo com Tab, Enter e Espaço, confira o resumo antes da aprovação e volte ao início. Outro teste examina o link no início, na revisão e no resultado. Verificar o destino sem enviar mensagens:
-  
+
   ```ts
   const href = await page.getByRole("link", { name: "Solicitar demonstração" }).getAttribute("href");
   const destino = new URL(href!);
@@ -63,7 +63,7 @@ Todos os caminhos abaixo são relativos a `landing/`. Comandos npm são executad
   ```
 
 - [ ] Rodar `npx playwright test tests/conversa.spec.ts`. Confirmar que os controles e o link esperados ainda estão ausentes.
-- [ ] Implementar três estados de apresentação: pedido inicial, revisão e resultado. Começar com “Demonstração com dados fictícios”, o pedido para Ana Souza no Hotel Aurora, de 10 a 13 de janeiro, total de R$ 840, e a pergunta sobre o comprador. “Responder como equipe” revela “Paulo Souza comprou. Ana é a hóspede.” e o resumo com “Posso lançar assim?”. “Aprovar lançamento fictício” revela a venda ilustrativa 1047, Paulo como comprador e Ana como hóspede. “Rever conversa” restaura o início. Usar botões nativos, foco visível e anúncio acessível da nova resposta.
+- [ ] Implementar três estados de apresentação: pedido inicial, revisão e resultado. Começar com o pedido para Ana Souza no Hotel Aurora, de 10 a 13 de janeiro, total de R$ 840, e a pergunta sobre o comprador. “Responder como equipe” revela “Paulo Souza comprou. Ana é a hóspede.” e o resumo com “Posso lançar assim?”. “Aprovar lançamento fictício” revela a venda ilustrativa 1047, Paulo como comprador e Ana como hóspede. “Rever conversa” restaura o início. Usar botões nativos, foco visível e anúncio acessível da nova resposta.
 - [ ] Montar o link de WhatsApp com a mensagem codificada e acrescentar o crédito “Desenvolvido por Guiler” apontando para `https://guiler.vercel.app/` no rodapé. Testar ambos os destinos; para o WhatsApp, conferir a URL e a mensagem decodificada.
 - [ ] Rodar os testes do hero e da conversa. Verificar que voltar ao início remove o resultado anterior e que aprovar a simulação não envia requisição de gravação. Fazer um commit local deste fluxo.
 
@@ -75,4 +75,3 @@ Todos os caminhos abaixo são relativos a `landing/`. Comandos npm são executad
 - [ ] Extrair o componente do segundo prompt. Como composição inicial, usar três imagens locais preparadas a partir do próprio caso fictício: pedido, revisão do comprador e venda conferida. Nomear as janelas com essas etapas, fornecer texto alternativo e traduzir os controles. Manter a troca automática desligada. Em movimento reduzido, permitir selecionar as janelas com transições suprimidas. Depois de fechar, devolver o foco à janela selecionada.
 - [ ] Rodar `npx playwright test`, `npx eslint .` e `npm run build`. Esperar testes aprovados, lint sem erros e `out/index.html` gerado. Servir `out/` localmente com `npx serve out` e validar a versão exportada no desktop e no celular: mídia carregada, ausência de rolagem horizontal, conversa alcançável, links de WhatsApp e portfólio corretos. Verificar foco, legibilidade e enquadramento antes de encerrar a revisão.
 - [ ] Registrar a integração final em um commit local. Entregar a prévia local, os resultados dos testes e qualquer ajuste editorial feito ao acomodar as frases na tela. A publicação é uma etapa posterior.
-

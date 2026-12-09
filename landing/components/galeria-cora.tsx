@@ -31,8 +31,6 @@ const ITEMS: WindowItem[] = VIEWS.map(({ id, title, location, caption }) => ({
   caption,
 }));
 
-const CCGATHER_URL = "https://ccgather.com/?utm_source=21st&utm_medium=component&utm_campaign=airplane_window_gallery";
-
 export function GaleriaCora() {
   const s = settings;
   const sectionRef = React.useRef<HTMLElement>(null);
@@ -51,8 +49,6 @@ export function GaleriaCora() {
   const [activeWindow, setActiveWindow] = React.useState(null as number | null);
   const [reduced, setReduced] = React.useState(true);
   const [tourStopped, setTourStopped] = React.useState(false);
-  const [paused, setPaused] = React.useState(false);
-  const [replay, setReplay] = React.useState(0);
   const [step, setStep] = React.useState("reveal");
   const stopTour = () => setTourStopped(true);
 
@@ -65,7 +61,7 @@ export function GaleriaCora() {
   }, []);
 
   React.useEffect(() => {
-    if (!inView || !s.autoplay || reduced || tourStopped || paused) return;
+    if (!inView || !s.autoplay || reduced || tourStopped) return;
     const change = window.setTimeout(() => setStep("change"), s.interval);
     // Let the first replacement shade finish lifting before looking through that window.
     const lookAt = s.interval + s.shadeDuration * 2 + 200;
@@ -73,20 +69,12 @@ export function GaleriaCora() {
     // 650ms to fly out, then 2.4 seconds outside before the 480ms return.
     const back = window.setTimeout(() => { setActiveWindow(null); setStep("returned"); }, lookAt + 650 + 2000);
     return () => { window.clearTimeout(change); window.clearTimeout(look); window.clearTimeout(back); };
-  }, [inView, s.autoplay, s.interval, s.shadeDuration, reduced, tourStopped, paused, replay]);
-
-  const restart = () => {
-    setActiveWindow(null);
-    setStep("reveal");
-    setTourStopped(false);
-    setPaused(false);
-    setReplay(replay + 1);
-  };
+  }, [inView, s.autoplay, s.interval, s.shadeDuration, reduced, tourStopped]);
 
   return (
     <section id="galeria" ref={sectionRef} aria-labelledby="gallery-heading"
       data-airplane-demo
-      data-tour={inView && s.autoplay && !reduced && !tourStopped && !paused}
+      data-tour={inView && s.autoplay && !reduced && !tourStopped}
       onPointerDownCapture={stopTour}
       onKeyDownCapture={stopTour}
       onFocusCapture={(event) => { if ((event.target as HTMLElement).matches("button, a")) stopTour(); }}
@@ -98,27 +86,18 @@ export function GaleriaCora() {
         <p className="mt-1.5 text-xs text-muted-foreground">Levante a persiana. Explore a paisagem. Volte ao seu assento.</p>
       </header>
       <AirplaneWindowGallery
-        key={replay}
         items={ITEMS}
         reveal={revealed}
         windows={s.windows}
-        autoplay={inView && s.autoplay && !paused}
+        autoplay={inView && s.autoplay}
         interval={s.interval}
-        drift={paused ? 0 : s.drift}
+        drift={s.drift}
         shadeDuration={s.shadeDuration}
         activeWindow={activeWindow}
         onActiveWindowChange={setActiveWindow}
         className="max-w-[640px]"
       />
-      <div className="flex w-full max-w-[640px] flex-col items-center gap-2 text-center text-[11px] text-muted-foreground">
-        <p data-tour-caption>{activeWindow !== null ? "Clique para voltar ao assento." : step === "change" && !tourStopped ? "Um novo destino na mesma janela." : step === "returned" ? "De volta à cabine. Escolha outra janela." : "Escolha uma janela para ver a paisagem."}</p>
-        <div className="flex items-center justify-center gap-3">
-          <button type="button" data-replay onClick={restart} className="rounded-sm text-foreground underline decoration-border underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Rever passeio</button>
-          {s.autoplay && !reduced && <button type="button" data-pause aria-pressed={paused} onClick={() => { setPaused(!paused); setTourStopped(true); }} className="rounded-sm underline decoration-border underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{paused ? "Retomar movimento" : "Pausar movimento"}</button>}
-          <span aria-hidden="true">·</span>
-          <a href={CCGATHER_URL} target="_blank" rel="noreferrer" className="rounded-sm underline decoration-border underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Por CCgather</a>
-        </div>
-      </div>
+      <p data-tour-caption className="text-center text-[11px] text-muted-foreground">{activeWindow !== null ? "Toque na paisagem ou pressione Esc para voltar." : step === "change" && !tourStopped ? "Um novo destino na mesma janela." : step === "returned" ? "De volta à cabine. Escolha outra janela." : "Escolha uma janela para ver a paisagem."}</p>
     </section>
   );
 }

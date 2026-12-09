@@ -1043,7 +1043,8 @@ function CharterFilm({ onFailure }: { onFailure: () => void }) {
           for (const w of line.words) {
             let e: number;
             if (b.id === "cold") {
-              e = easeOutQuart(clamp((since - w.t0) / w.dur));
+              // Play only the clock-driven opening at 1.2× speed.
+              e = easeOutQuart(clamp((since * 1.2 - w.t0) / w.dur));
               if (e < 1) introLeft = true;
             } else {
               const [a, z] = beat.rise && beat.after ? beat.after : beat.in;
@@ -1201,7 +1202,7 @@ function CharterFilm({ onFailure }: { onFailure: () => void }) {
 
         <div className="air-copy">
           <div className="air-beat air-cold" data-beat="cold">
-            <Label text="Cora Confere" />
+            <CoraWordmark />
             <h1 className="air-head air-head--cold">
               <span data-l>
                 <Split text="Agente de IA" />
@@ -1232,7 +1233,7 @@ function CharterFilm({ onFailure }: { onFailure: () => void }) {
           </div>
 
           <div className="air-beat air-final" data-beat="final">
-            <Label text="Cora Confere" />
+            <CoraWordmark />
             <h2 className="air-head air-head--big">
               <span data-l data-delay="1">
                 <Split text="Qual cliente" />
@@ -1308,6 +1309,18 @@ function Split({ text }: { text: string }) {
   );
 }
 
+function CoraWordmark() {
+  return (
+    <p className="air-wordmark" data-l>
+      <span data-w>
+        <svg viewBox="-1 -1 243 44" fill="currentColor" role="img" aria-label="Cora Confere">
+          <use href="/marca/cora-confere.svg#nome" />
+        </svg>
+      </span>
+    </p>
+  );
+}
+
 /* A label whose letters track in; screen readers get the plain text. */
 function Label({ text }: { text: string }) {
   return (
@@ -1340,7 +1353,7 @@ function CharterStill() {
         />
         <div className="air-copy">
           <div className="air-beat air-cold">
-            <p className="air-label">Cora Confere</p>
+            <CoraWordmark />
             <h1 className="air-head air-head--cold">
               <span>Agente de IA</span>
               <span>para agências de viagens.</span>
@@ -1357,7 +1370,7 @@ function CharterStill() {
         />
         <div className="air-copy">
           <div className="air-beat air-final">
-            <p className="air-label">Cora Confere</p>
+            <CoraWordmark />
             <h2 className="air-head air-head--big">
               <span>Qual cliente</span>
               <span>
@@ -1591,6 +1604,21 @@ const CSS = `
   text-shadow: var(--air-lift);
 }
 
+.ctsf .air-wordmark {
+  margin: 0 0 clamp(14px, 1.7svh, 22px);
+  line-height: 0;
+}
+
+.ctsf .air-wordmark svg {
+  display: block;
+  width: clamp(128px, 12vw, 156px);
+  height: auto;
+}
+
+.ctsf .air-final .air-wordmark {
+  color: #173f3a;
+}
+
 .ctsf .air-head {
   margin: 0;
   font-weight: 450;
@@ -1781,6 +1809,7 @@ const CSS = `
 }
 
 .ctsf .air-still .air-beat,
+.ctsf .air-still .air-wordmark [data-w],
 .ctsf .air-still .air-beat > *,
 .ctsf .air-still .air-head > span {
   opacity: 1;

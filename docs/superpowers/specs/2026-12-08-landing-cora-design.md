@@ -18,7 +18,9 @@ A conversa vem imediatamente depois do filme. Um exemplo fictício mostra uma ta
 
 ### Conversa de exemplo
 
-Identificar a cena como “Demonstração com dados fictícios”. A interação da landing é uma simulação local. Nenhum clique nessa conversa deve gravar uma venda.
+A seção começa com o título “Uma tarefa nas mãos da Cora.” A interação da landing é uma simulação local. Nenhum clique nessa conversa deve gravar uma venda.
+
+O compositor traz uma resposta editável da equipe e os contatos da reserva. O visitante pode incluir anexos locais, conferir as etapas que a Cora executa e corrigir o comprador antes de aprovar. Os detalhes de cada etapa concluída podem ser abertos na conversa.
 
 | Momento | O que o visitante vê ou faz |
 | --- | --- |
@@ -31,9 +33,11 @@ O benefício comercial segue como hipótese: o tempo dedicado à operação pode
 
 ## Componentes e continuidade
 
+O Camafeu alado (proposta 60) é a marca aprovada. O filme usa apenas as letras da assinatura “Cora Confere”. O medalhão identifica a Cora na conversa e na aba do navegador. A assinatura completa aparece no rodapé.
+
 Usar Next.js, React, TypeScript, Tailwind CSS e a estrutura do shadcn/ui. A Acai Travel é referência de composição, linguagem e ordem das seções. Os dois componentes escolhidos estão em [docs/prompt/components](../../prompt/components).
 
-A galeria entra depois da conversa e segue a [demonstração do autor](https://21st.dev/@dhxwhy/components/airplane-window-gallery). Exibir duas janelas com assentos, destinos e países, alternando as oito fotografias aéreas da referência em alta resolução. A entrada da seção inicia o passeio: levantar persianas, trocar a paisagem, ampliar e voltar à cabine. Oferecer pausa, repetição e interação manual, com retorno por clique ou Escape. Com movimento reduzido, a escolha da paisagem fica com o visitante. O CTA da conversa permanece acessível antes da galeria.
+A galeria entra depois da conversa e segue a [demonstração do autor](https://21st.dev/@dhxwhy/components/airplane-window-gallery). Exibir duas janelas com assentos, destinos e países, alternando as oito fotografias aéreas da referência em alta resolução. A entrada da seção inicia o passeio: levantar persianas, trocar a paisagem, ampliar e voltar à cabine. O visitante pode abrir uma janela e voltar ao assento por toque ou clique na paisagem ou pela tecla Escape. Com movimento reduzido, a escolha da paisagem fica com o visitante. O CTA da conversa permanece acessível antes da galeria.
 
 O botão [Solicitar demonstração](https://wa.me/5511970349947?text=Oi%2C%20Guiler!%20Gostaria%20de%20agendar%20uma%20demonstra%C3%A7%C3%A3o%20da%20Cora%20para%20minha%20ag%C3%AAncia%20de%20viagens.) acompanha a conversa e pode ser acionado em qualquer etapa dela. O WhatsApp abre no número +55 11 97034-9947 com a mensagem abaixo. O visitante pode editá-la e decide quando enviar.
 

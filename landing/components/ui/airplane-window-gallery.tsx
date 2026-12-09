@@ -39,7 +39,7 @@ export interface AirplaneWindowGalleryProps extends GalleryDivProps {
   ref?: GalleryDivProps["ref"];
   /** Controlled cabin-window index (not item index). Omit for normal click-to-open behavior. */
   activeWindow?: number | null;
-  /** Requests a controlled window change after a click, Escape, or Sit back. */
+  /** Requests a controlled window change when opening a view or returning to the seat. */
   onActiveWindowChange?: (index: number | null) => void;
 }
 
@@ -488,6 +488,7 @@ export function AirplaneWindowGallery({
           role="dialog"
           aria-modal="false"
           aria-label={looked?.title ?? "Vista da janela"}
+          aria-keyshortcuts="Escape"
           tabIndex={-1}
           className="absolute inset-0 z-20 cursor-zoom-out outline-none"
           onClick={sitBack}
@@ -504,19 +505,7 @@ export function AirplaneWindowGallery({
               </p>
             )}
             {looked?.caption && <p className="mt-1 text-xs leading-relaxed text-background/90 dark:text-foreground/90">{looked.caption}</p>}
-            <p className="mt-3 text-[10px] uppercase tracking-[.16em] text-background/70 dark:text-foreground/70">Clique para voltar à cabine.</p>
           </div>
-          <button
-            type="button"
-            data-sit-back
-            onClick={(event) => {
-              event.stopPropagation();
-              sitBack();
-            }}
-            className="absolute right-4 top-4 rounded-full bg-foreground/65 px-3 py-1.5 text-xs font-medium text-background dark:bg-background/65 dark:text-foreground backdrop-blur-sm transition-colors hover:bg-foreground/80 dark:hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background/70 dark:focus-visible:ring-foreground/70"
-          >
-            Voltar à cabine
-          </button>
         </div>
       )}
     </div>
