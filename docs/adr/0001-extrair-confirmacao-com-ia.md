@@ -1,8 +1,8 @@
 # ADR 0001 — Extrair os campos da confirmação com IA
 
-**Estado:** aceito em 04/12/2026 para a demonstração. Implementação e validação com Gil pendentes.
+**Estado:** aceito em 04/12/2026 para a demonstração. A extração foi implementada e exercitada no aplicativo instalado com uma confirmação fictícia. A avaliação por Gil e a extração de e-mails reais de clientes seguem pendentes.
 
-**Aplicação na demo de 08/12/2026.** A escolha de usar IA para extrair dados da confirmação se aplica a **DEMO-01**. H01–H03 abaixo preservam o cenário apresentado na reunião, em que já havia um número de venda. Na demo atual, a busca inicial usa o localizador da reserva. O PaxPro atribui o número à nova venda ao gravá-la. Os testes de criação e de cancelamento verificaram a operação no PaxPro. A extração de texto por IA continua pendente de implementação. [DEMO-01 · Criação](../specs/criar-venda-hospedagem/spec.md) · [Aceite da demonstração no Windows](../specs/demonstracao-windows/aceite.md)
+**Aplicação na demo de 08/12/2026.** A escolha de usar IA para extrair dados da confirmação se aplica a **DEMO-01**. H01–H03 abaixo preservam o cenário apresentado na reunião, em que já havia um número de venda. Na demo atual, a busca inicial usa o localizador da reserva. O PaxPro atribui o número à nova venda ao gravá-la. No teste instalado, a IA extraiu a confirmação de Teste Verbena e a pessoa que operava o aplicativo aprovou os dados antes da gravação. [DEMO-01 · Criação](../specs/criar-venda-hospedagem/spec.md) · [Aceite da demonstração no Windows](../specs/demonstracao-windows/aceite.md)
 
 ## Contexto
 

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><title>PaxPro fictício</title>
+<span class="px-agency-name">AGÊNCIA TESTE</span><a href="/sale/home/">Vendas</a><main></main>
+<script>
+const main = document.querySelector("main");
+const el = (seletor, raiz=document) => raiz.querySelector(seletor);
+const todos = (seletor, raiz=document) => [...raiz.querySelectorAll(seletor)];
+const modo = sessionStorage.getItem("modo");
+Object.defineProperty(window, "gravacoes", {get:()=>Number(sessionStorage.getItem("gravacoes")||0)});
+function card(numero,titulo) {
+  return `<div class="panel card"><span class="title-sale">Venda ${numero}</span>
+    <figure class="step" onclick="location.href='/sale?n=${numero}'"><i title="Editar">Editar</i></figure>
+    <div class="status-bar-card"><img title="${sessionStorage.cancelada==="sim" || modo==="somente-icone" ? 'Cancelada' : 'Vendas abertas'}"></div>
+    <div class="card-content"><label class="limited-text">${titulo}</label><label class="card-value">${sessionStorage.cancelada==="sim"?"CANCELADA":"R$ 840,00"}</label>
+    ${modo==="outra-etiqueta"?'<label class="text-center">CANCELADA</label>':''}</div></div>`;
+}
+if(location.pathname === "/sale/home/") {
+  main.innerHTML=`<button id="pesquisar">Buscar Venda</button><a href="/sale">Nova venda</a>
+    <article class="modal-screen" hidden><h5>Busca</h5><input id="booking"><input id="saleNumber">
+    <input id="dateBegin" value="10/10/2024"><input id="dateEnd" value="20/10/2024">
+    <input class="autocomplete-input" value="Filtro antigo">
+    <button id="enviar">Buscar Vendas</button><button id="limpar">Limpar Busca</button></article>
+    <div class="cards-container">${card("111","TESTE ANTERIOR")}</div>
+    <button class="see-more-new-sales" disabled>Sem mais resultados</button>
+    <div class="loading-spinner-container" hidden>Carregando</div>`;
+  el("#pesquisar").onclick=()=>el("article").hidden=false;
+  el("#limpar").onclick=()=>todos("article input").forEach(e=>e.value="");
+  el("#enviar").onclick=async()=>{
+    const busca = el("#booking").value || el("#saleNumber").value;
+    const chave = el("#booking").value ? "booking" : "number";
+    if(todos("article input").filter(e=>e.value).length !== 1) throw Error("Filtro antigo ativo");
+    el("article").hidden=true;
+    const requisicao = fetch("/api/busca?" + new URLSearchParams({[chave]:busca}));
+    await new Promise(r=>setTimeout(r,35));
+    el(".cards-container").innerHTML="";
+    el(".loading-spinner-container").hidden=false;
+    el(".see-more-new-sales").disabled=false;
+    await requisicao;
+    if(modo==="inconclusiva") return;
+    await new Promise(r=>setTimeout(r,80));
+    if(["TESTE-PRESENTE","999"].includes(busca)) el(".cards-container").innerHTML=card("999","TESTE PRESENTE");
+    el(".loading-spinner-container").hidden=true;
+    el(".see-more-new-sales").disabled=true;
+  };
+} else if(["/sale/finalize","/sale/provider"].includes(location.pathname)) {
+  const cliente=location.pathname.endsWith("finalize");
+  const valor=(cls,rotulo,total="0,00")=>`<div><label>${rotulo}</label> <span class="${cls}">${total}</span></div>`;
+  const resumo = cliente
+    ? valor("installment-total","Total de títulos")+valor("payment-total-paid","Valor pago")+
+      valor("sale-liquid-total","Total líquido","840,00")+valor("payment-remaining","Valor restante","840,00")
+    : valor("provider-installment-total","Títulos")+valor("provider-total-paid","Pago")+
+      valor("payment-total-price","Fornecedor","840,00")+valor("provider-installment-value-remaining","Restante","840,00");
+  const regiao=cliente ? '<div class="payment-items"></div>' : `<div class="top-provider"><div class="provider-installments-container">
+    <div><label class="installment-provider-name">Operadora Teste</label><label> - </label>
+    <label class="installment-provider-sale-item">Diária de hospedagem - Reserva TESTE-PRESENTE</label></div></div>
+    <div class="grid-100 tablet-grid-100 mobile-grid-100">&nbsp;</div><div class="add-payment-item"><button class="new-title">Adicionar Novo Título</button></div></div>`;
+  const painel=()=>{
+    main.innerHTML=`<article class="${cliente?"payment-panel":"provider-panel"}"><header>${cliente?"PAGAMENTO CLIENTE AGÊNCIA":"TÍTULOS DO FORNECEDOR"}</header>
+      <${cliente?'section class="payment-section"':'article class="provider-installments"'}><div class="payment-summary">
+      <b>${cliente?"SUMÁRIO (BRL)":"RESUMO FORNECEDOR (BRL)"}</b>${resumo}</div>${regiao}</${cliente?"section":"article"}></article>`;
+    if(modo==="venda-zero")todos(".payment-summary span").forEach(c=>c.textContent="0,00");
+    if(modo==="linha-"+(cliente?"cliente":"fornecedor")) {
+      const linha=document.createElement("div");linha.textContent="Parcela 1 0,00";
+      el(cliente?".payment-items":".provider-installments-container").append(linha);
+    }
+    if(modo==="ausente-"+(cliente?"cliente":"fornecedor")) el(cliente?".payment-items":".top-provider").remove();
+    if(!cliente && ["texto-topo","texto-container"].includes(modo)) {
+      el(modo==="texto-topo"?".top-provider":".provider-installments-container").prepend("Parcela 1 R$ 0,00");
+    }
+  };
+  const mostrar=async()=>{
+    const lado=cliente?"cliente":"fornecedor";
+    const atrasada=modo==="atrasada-"+lado || modo==="sem-render-"+lado;
+    if(atrasada){
+      painel();
+      todos(".payment-summary span").forEach(c=>c.textContent="0,00");
+    }
+    await (await fetch("/api/sale/"+new URLSearchParams(location.search).get("n"))).json();
+    if(modo==="sem-render-"+lado)return;
+    if(atrasada){
+      setTimeout(()=>{
+        const li=document.createElement("div");li.textContent="Parcela 1 R$ 0,00";
+        el(cliente?".payment-items":".provider-installments-container").append(li);
+      },2000);
+    } else {
+      painel();
+      if(modo==="total-posterior-"+lado){
+        const campos=todos(cliente?".sale-liquid-total,.payment-remaining":".payment-total-price,.provider-installment-value-remaining");
+        campos.forEach(c=>c.textContent="0,00");
+        setTimeout(()=>campos.forEach(c=>c.textContent="840,00"),500);
+      }
+    }
+  };
+  if(modo==="aviso-financeiro" && !cliente) {
+    main.innerHTML='<div><p>Salvar esta venda resultará no seu fechamento. Deseja continuar?</p><button>Ok</button></div>';
+    el("button").onclick=()=>{sessionStorage.setItem("gravacoes",window.gravacoes+1);mostrar()};
+  } else mostrar();
+} else if(location.pathname === "/sale") {
+  const salva=location.search === "?n=999";
+  const catalogo={provider:["Operadora Teste"],providerService:["Hotel Um","Hotel Dois"],meal:["Café"],accomodationCategory:["Standard"],passenger:["Comprador Fictício"]};
+  if(modo==="homonimos") catalogo.providerService=["Hotel Um","Hotel Um"];
+  function grupo(nome,val="") {
+    return `<div class="autocomplete-component ${nome==="passenger"?"select-payer":""}" data-name="${nome}" data-url="/cadastro/${nome}">
+    <input class="autocomplete-input" value="${val}"><ul class="autocomplete-list" hidden></ul></div>`;
+  }
+  main.innerHTML=`<input id="sale-name" value="${salva?"TESTE PRESENTE":""}"><input id="sale-date" value="08/12/2026">
+    ${grupo("salesman","Consultora Teste")}${grupo("passenger",salva?"Comprador Fictício":"")}
+    <article class="new-sale-item"><select name="saleItemType"><option></option><option value="DAILY_HOSTING">Diária de hospedagem</option></select>
+    <div id="hospedagem" hidden><h4>Diária da hospedagem</h4>
+    ${["provider","providerService","accomodationCategory","meal"].map(n=>grupo(n,salva?catalogo[n][0]:"")).join("")}
+    <input name="booking" value="${salva?"TESTE-PRESENTE":""}">
+    ${["emissionDate","startDate","endDate"].map((n,i)=>`<input name="${n}" value="${salva?["08/12/2026","10/01/2027","13/01/2027"][i]:""}">`).join("")}
+    <input class="sale-item-daily" disabled value="${salva?"3":""}"><select name="accomodationType"><option>Double</option></select>
+    <header><figure class="quantity-itens">1</figure><img title="Cancelar"><img title="Reabrir" hidden></header><h4>Viajante</h4>
+    <section class="contact-traveler"><ul class="list-edit-itens"><li data-id="456" data-contactid="789" data-name="${salva?"Ana Teste":""}">
+    <button><img title="Contato"></button><button><img title="Recebimento"></button></li></ul></section>
+    <section id="contato"><input class="contact-name" name="name" value="${salva?"Ana":""}">
+    <input class="contact-surname" name="lastName" value="${salva?"Teste":""}"><button class="remove-traveller" title="Remover Viajante">Remover Viajante</button>
+    <h4 id="desabilitado" hidden>Contato desabilitado, reabilitar?</h4></section>
+    <section id="tarifa" hidden><select name="sellCurrency"><option>REAL</option></select>
+    <input name="sellValue" value="0,00"><input name="totalSellValue" value="0,00"><input name="clientDiscount" value="0,00">
+    <input name="sellAdditionalTax" value="0,00"></section></div></article>
+    <label id="sale-total-gross-value">0,00</label><label id="sale-total-value-with-discounts">0,00</label>
+    <label id="total-cc-taxes">0,00</label><button id="sair">Voltar</button><button id="salvar">Salvar venda</button>
+    <div id="aviso" hidden><p>Todas as suas alterações não salvas serão perdidas. Tem certeza que deseja sair?</p><button>Ok</button></div>
+    <div id="ui-datepicker-div" hidden><select class="ui-datepicker-year"><option>2026</option><option>2027</option></select>
+    <select class="ui-datepicker-month">${Array.from({length:12},(_,i)=>`<option value="${i}">${["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][i]}</option>`).join("")}</select><table><tbody></tbody></table></div>`;
+  const nome = n => el(`[name="${n}"]`);
+  el("#sair").onclick=()=>el("#aviso").hidden=false;
+  el("#aviso button").onclick=()=>location.href="/sale/home/";
+  el("#salvar").onclick=()=>sessionStorage.setItem("gravacoes",window.gravacoes+1);
+  nome("saleItemType").onchange=()=>{el("#hospedagem").hidden=false;el("#sale-name").value="Diária de hospedagem"};
+  if(salva) {nome("saleItemType").value="DAILY_HOSTING";el("#hospedagem").hidden=false;}
+  if(salva){
+    function aviso(mensagem,ok){
+      const form=document.createElement("div");form.className="vex-dialog-form";
+      form.innerHTML='<div><p></p></div><div><button>Ok</button></div>';
+      el("p",form).textContent=mensagem;el("button",form).onclick=()=>{form.remove();ok()};main.append(form);
+    }
+    el(".remove-traveller").onclick=()=>aviso("Deseja realmente remover este item?",()=>{
+      el("#desabilitado").hidden=false;el(".remove-traveller").hidden=true;el(".list-edit-itens li").classList.add("disabled");
+    });
+    el("header [title=Cancelar]").onclick=()=>aviso("O cancelamento deste item de venda permitirá a re-importação de itens importados nesta venda, se for o caso.",()=>{
+      el("header [title=Cancelar]").hidden=true;el("header [title=Reabrir]").hidden=false;
+    });
+    el("#salvar").onclick=()=>aviso("Salvar esta venda resultará no seu fechamento. Deseja continuar?",()=>{
+      sessionStorage.setItem("gravacoes",window.gravacoes+1);
+      if(!el("header [title=Reabrir]").hidden)sessionStorage.cancelada="sim";
+      aviso("Venda salva com sucesso.",()=>{});
+    });
+  }
+  todos("[data-url]").forEach(g=>{
+    const entrada=el("input",g), lista=el("ul",g), chave=g.dataset.name;
+    entrada.onkeyup=async e=>{
+      if(e.key!=="End") return;
+      const termo=entrada.value;
+      await fetch(g.dataset.url+"?"+new URLSearchParams({text:termo}));
+      lista.hidden=false;
+      lista.replaceChildren();
+      (catalogo[chave]||[]).filter(x=>x.toLowerCase().includes(termo.toLowerCase())).forEach((label,i)=>{
+        const li=document.createElement("li");li.dataset.value=i+1;li.textContent=label;
+        li.onclick=()=>{entrada.value=label;lista.hidden=true};lista.append(li);
+      });
+    };
+  });
+  el("img[title=Contato]").onclick=()=>{el("#contato").hidden=false;el("#tarifa").hidden=true};
+  el("img[title=Recebimento]").onclick=()=>{el("#contato").hidden=true;el("#tarifa").hidden=false};
+  nome("sellValue").onblur=()=>{
+    const centavos=Number(nome("sellValue").value.replace(/\D/g,""));
+    const moeda=c=>(c/100).toFixed(2).replace(".",",");
+    nome("sellValue").value=moeda(centavos);
+    const total=moeda(modo==="multiplicada"?centavos*3:centavos);
+    nome("totalSellValue").value=total;el("#sale-total-gross-value").textContent=total;el("#sale-total-value-with-discounts").textContent=total;
+  };
+  let alvo;
+  const calendario=el("#ui-datepicker-div"), ano=el(".ui-datepicker-year"), mes=el(".ui-datepicker-month");
+  function renderDias() {
+    el("tbody",calendario).innerHTML="<tr>"+Array.from({length:31},(_,i)=>
+        `<td data-month="${mes.value}" data-year="${ano.value}"><a href="#">${i+1}</a></td>`).join("")+"</tr>";
+    todos("td a",calendario).forEach(a=>a.onclick=e=>{
+      e.preventDefault();const dia=a.textContent.padStart(2,"0");
+      alvo.value=`${dia}/${String(+mes.value+1).padStart(2,"0")}/${ano.value}`;
+      if(alvo.name==="startDate" || (alvo.name==="endDate" && modo==="saida_copiada")) nome("endDate").value=nome("startDate").value;
+      const ler=n=>Date.parse(nome(n).value.split("/").reverse().join("-"));
+      const dias=(ler("endDate")-ler("startDate"))/86400000;
+      el(".sale-item-daily").value=dias>0?dias:"";calendario.hidden=true;
+    });
+  }
+  ano.onchange=mes.onchange=renderDias;
+  ["emissionDate","startDate","endDate"].forEach(n=>nome(n).onclick=()=>{alvo=nome(n);calendario.hidden=false;renderDias()});
+}
+</script></html>
