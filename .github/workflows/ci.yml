@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Selecionar verificações
+    runs-on: ubuntu-latest
+    outputs:
+      demo: ${{ steps.scope.outputs.demo }}
+      landing: ${{ steps.scope.outputs.landing }}
+      package: ${{ steps.scope.outputs.package }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 .github/ci/test_changes.py
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          if [[ "$EVENT" == pull_request ]]; then
+            base=$(git merge-base "$BASE" "$HEAD")
+          elif [[ "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            base=$(git hash-object -w -t tree /dev/null)
+          else
+            base=$BASE
+          fi
+          git diff --no-renames --name-only -z "$base" "$HEAD" | python3 .github/ci/changes.py >> "$GITHUB_OUTPUT"
+
+  demo:
+    name: Demo Windows
+    needs: changes
+    if: needs.changes.outputs.demo == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m playwright install chromium
+      - run: python -m pytest -q
+
+  landing:
+    name: Landing
+    needs: changes
+    if: needs.changes.outputs.landing == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: landing
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: landing/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          SITE_URL: https://cora-confere.vercel.app
+      - run: npm run test:e2e
+
+  package:
+    name: Instalador
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
+    uses: ./.github/workflows/windows-build.yml
+
+  required:
+    name: CI aprovado
+    if: always()
+    needs: [changes, demo, landing, package]
+    runs-on: ubuntu-latest
+    env:
+      CHANGES: ${{ needs.changes.result }}
+      EXPECT_DEMO: ${{ needs.changes.outputs.demo }}
+      EXPECT_LANDING: ${{ needs.changes.outputs.landing }}
+      EXPECT_PACKAGE: ${{ needs.changes.outputs.package }}
+      DEMO: ${{ needs.demo.result }}
+      LANDING: ${{ needs.landing.result }}
+      PACKAGE: ${{ needs.package.result }}
+    steps:
+      - name: Conferir todos os resultados selecionados
+        shell: bash
+        run: |
+          [[ "$CHANGES" == success ]]
+          verify() {
+            echo "$1: selecionado=$2, resultado=$3"
+            [[ "$2/$3" == true/success || "$2/$3" == false/skipped ]]
+          }
+          verify demo "$EXPECT_DEMO" "$DEMO"
+          verify landing "$EXPECT_LANDING" "$LANDING"
+          verify instalador "$EXPECT_PACKAGE" "$PACKAGE"

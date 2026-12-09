@@ -40,7 +40,7 @@ class AgenciaConversa(Agencia):
     desabilitado = reabrir = False
     numero_cancelado = None
 
-    def conferir_conta(self):
+    def conferir_acesso_a_vendas(self):
         if not self.sessao:
             raise PaxProErro(SEGREDOS[1])
 

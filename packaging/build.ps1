@@ -19,7 +19,12 @@ try {
 
     & $compiler /V2 (Join-Path $PSScriptRoot 'instalador.nsi')
     if ($LASTEXITCODE) { throw 'Falha ao compilar o instalador NSIS.' }
-    Get-Item -LiteralPath 'dist\PaxProDemo-Setup.exe'
+    $installer = Get-Item -LiteralPath 'dist\PaxProDemo-Setup.exe'
+    & $Python packaging/check_version.py --file-version $installer.VersionInfo.FileVersion
+    if ($LASTEXITCODE) { throw 'Installer version does not match pyproject.toml.' }
+    $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText("$($installer.FullName).sha256", "$digest  $($installer.Name)`n", [Text.Encoding]::ASCII)
+    $installer
 }
 finally {
     $env:PLAYWRIGHT_BROWSERS_PATH = $browserPath
