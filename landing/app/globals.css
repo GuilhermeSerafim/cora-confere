@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@font-face{font-family:"Hanken Grotesk";src:url("/fonts/hanken.ttf") format("truetype");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url("/fonts/instrument.ttf") format("truetype");font-style:italic;font-display:swap}
+@theme inline {
+  --color-background:white; --color-foreground:oklch(14.5% 0 0); --color-card:white;
+  --color-border:oklch(92.2% 0 0); --color-muted:oklch(97% 0 0); --color-primary:oklch(20.5% 0 0);
+  --color-primary-foreground:white; --color-muted-foreground:oklch(55.6% 0 0); --color-ring:oklch(70.8% 0 0); --color-accent:oklch(97% 0 0);
+}
+:root{background:#f6f4ed;color:#192d32;font-family:"Hanken Grotesk",system-ui,sans-serif;font-size:17px}
+*{box-sizing:border-box}
+body{margin:0}
+:focus-visible{outline:3px solid #b45d22;outline-offset:4px}
+.demo-layout,footer>div{max-width:1320px;margin:auto}
+.demo-layout{padding:clamp(70px,10vw,155px) clamp(24px,6vw,88px);display:grid;grid-template-columns:0.92fr 1fr;gap:clamp(38px,7vw,106px);align-items:start}
+.demo-copy{padding-top:10px}
+.demo-copy h2{font-size:clamp(2.5rem,5vw,5rem);line-height:1.01;letter-spacing:-.06em;font-weight:500;text-wrap:balance}
+.demo-copy h2{margin:26px 0 20px}
+.demo-copy em{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.035em}
+.lede{color:#51615f;line-height:1.55;max-width:40ch}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:48px;border-radius:999px;font-weight:600;cursor:pointer}
+.cta{background:#213e3d;color:#fffdf5;margin-top:28px;padding:12px 21px;text-decoration:none}
+.cta:hover{background:#2f5351}
+footer{padding:26px clamp(24px,6vw,88px);background:#f6f1e6;color:#173f3a}
+footer>div{display:flex;align-items:center;justify-content:space-between;gap:18px}
+footer a{font-size:.84rem;text-underline-offset:4px;text-decoration:underline}
+@media(max-width:760px){.demo-layout{grid-template-columns:1fr;gap:32px}}
+
+#galeria{--spacing:4px;font-family:system-ui,sans-serif}
+#galeria [data-place]{white-space:normal}
