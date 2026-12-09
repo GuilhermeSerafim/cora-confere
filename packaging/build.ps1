@@ -19,7 +19,10 @@ try {
 
     & $compiler /V2 (Join-Path $PSScriptRoot 'instalador.nsi')
     if ($LASTEXITCODE) { throw 'Falha ao compilar o instalador NSIS.' }
-    Get-Item -LiteralPath 'dist\PaxProDemo-Setup.exe'
+    $installer = Get-Item -LiteralPath 'dist\PaxProDemo-Setup.exe'
+    $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText("$($installer.FullName).sha256", "$digest  $($installer.Name)`n", [Text.Encoding]::ASCII)
+    $installer
 }
 finally {
     $env:PLAYWRIGHT_BROWSERS_PATH = $browserPath

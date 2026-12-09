@@ -93,11 +93,18 @@ class Conversa:
         return [p for p in self.registro.pendentes() if
                 p.chave == chave_operacao(self.pax.conta, p.referencia)]
 
-    def iniciar(self):
+    def _verificar_acesso(self) -> Turno | None:
         try:
-            self.pax.conferir_conta()
+            motivo = self.pax.conferir_acesso_a_vendas()
         except _FALHA_SESSAO:
             return self._perdeu_sessao()
+        if motivo:
+            return self.interromper(motivo)
+        return None
+
+    def iniciar(self):
+        if bloqueio := self._verificar_acesso():
+            return bloqueio
         self.desconectada = False
         mensagens = []
         recibo = None
@@ -127,10 +134,8 @@ class Conversa:
             return self._aviso_sobre_turno("Remova os dados de acesso antes de enviar.")
         if self.desconectada:
             return self._reconectar() if pediu_retomada(texto) else self.turno
-        try:
-            self.pax.conferir_conta()
-        except _FALHA_SESSAO:
-            return self._perdeu_sessao()
+        if bloqueio := self._verificar_acesso():
+            return bloqueio
         if self._pendencias():
             if self.operacao:
                 # Outro processo pode ter registrado uma intenção durante a revisão.

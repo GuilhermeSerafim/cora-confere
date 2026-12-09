@@ -1,0 +1,43 @@
+name: Conferir landing publicada
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'landing/**'
+      - '.github/workflows/landing-publicada.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: read
+
+concurrency:
+  group: conferir-landing-producao
+  cancel-in-progress: true
+
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Aguardar a publicação deste commit pela Vercel
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..75}; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context == "Vercel")][0].state // "pending"')
+            case "$state" in
+              success) exit 0 ;;
+              failure|error) echo "::error::A Vercel registrou $state para $GITHUB_SHA"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::A Vercel não confirmou a publicação de $GITHUB_SHA"
+          exit 1
+      - name: Abrir o site público e verificar a página da Cora
+        run: |
+          curl --fail --silent --show-error --location --retry 4 --max-time 30 https://cora-confere.vercel.app/ --output "$RUNNER_TEMP/cora.html"
+          grep -Fq '<title>Cora Confere' "$RUNNER_TEMP/cora.html"

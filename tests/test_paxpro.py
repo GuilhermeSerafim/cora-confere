@@ -2,7 +2,10 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from paxpro_demo.conversa import Conversa
+from paxpro_demo.interpretacao import Interpretador
 from paxpro_demo.modelos import Confirmacao, Hospedagem, Pessoa
+from paxpro_demo.registro import Registro
 
 import pytest
 from playwright.sync_api import sync_playwright
@@ -65,6 +68,51 @@ def test_agencia_divergente_interrompe(pagina_teste):
     with pytest.raises(PaxProErro, match="Agência"):
         pax.buscar("TESTE-PRESENTE")
     assert pagina_teste.locator("article.modal-screen").is_hidden()
+
+
+def abrir_assinatura(pagina, conteudo):
+    pagina.route("**/subscription", lambda rota: rota.fulfill(
+        content_type="text/html; charset=utf-8",
+        body='<span class="px-agency-name">AGÊNCIA TESTE</span>' + conteudo,
+    ))
+    pagina.goto("https://fixture.test/subscription")
+
+
+@pytest.mark.parametrize("ja_iniciada", [False, True], ids=["apos-login", "antes-de-enviar"])
+def test_assinatura_expirada_bloqueia_conferencia(pagina_teste, cliente_ia, tmp_path, ja_iniciada):
+    pax = PaxPro(pagina_teste, "AGÊNCIA TESTE", origem="https://fixture.test")
+    cliente, chamadas = cliente_ia()
+    registro = Registro(tmp_path / "registro.sqlite3")
+    conversa = Conversa(Interpretador(cliente, "modelo-teste"), pax, registro)
+    if ja_iniciada:
+        inicio = conversa.iniciar()
+    abrir_assinatura(pagina_teste, "<h1>Assinatura</h1><span>Expirada</span>")
+
+    turno = conversa.enviar("Minha confirmação de hotel", inicio.revisao) if ja_iniciada else conversa.iniciar()
+
+    assert "assinatura" in turno.mensagem.lower()
+    assert "Vendas" in turno.mensagem and "retomar" in turno.mensagem
+    assert not turno.pergunta and not turno.recibo
+    assert conversa.enviar("Minha confirmação de hotel", turno.revisao) == turno
+    assert not chamadas and not registro.pendentes()
+
+
+def test_situacao_historica_nao_define_assinatura_atual(pagina_teste):
+    pax = PaxPro(pagina_teste, "AGÊNCIA TESTE", origem="https://fixture.test")
+    abrir_assinatura(pagina_teste, "<h1>Assinatura atual</h1><section><h2>Histórico</h2><span>Expirada</span></section>")
+
+    bloqueio = pax.conferir_acesso_a_vendas()
+
+    assert "assinatura" in bloqueio.lower() and "Vendas" in bloqueio
+    assert "expirada" not in bloqueio.lower()
+
+
+def test_tela_de_assinatura_com_acesso_a_vendas_permite_busca(pagina_teste):
+    pax = PaxPro(pagina_teste, "AGÊNCIA TESTE", origem="https://fixture.test")
+    abrir_assinatura(pagina_teste, '<a href="/sale/home/">Vendas</a>')
+
+    assert pax.conferir_acesso_a_vendas() is None
+    assert [f.numero for f in pax.buscar("TESTE-PRESENTE")] == ["999"]
 
 
 def test_busca_inconclusiva(pagina_teste):

@@ -218,6 +218,15 @@ class PaxPro:
         if agencia.count() != 1 or _normal(agencia.inner_text()) != _normal(self.conta):
             raise PaxProErro("Agência exibida diverge da conta configurada.")
 
+    def conferir_acesso_a_vendas(self) -> str | None:
+        self.conferir_conta()
+        if urlsplit(self.pagina.url).path.rstrip("/") != "/subscription":
+            return None
+        if self.pagina.locator('a[href="/sale/home/"]:visible').count():
+            return None
+        return ("O PaxPro abriu a página de assinatura e o acesso a Vendas está indisponível. "
+                "Verifique a assinatura com o responsável pela agência.")
+
     def _painel(self):
         self.conferir_conta()
         if self._rascunho:

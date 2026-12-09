@@ -18,6 +18,14 @@ No protótipo para Windows, a mesma preocupação orienta o trabalho no PaxPro. 
 
 Hospedagem é a primeira rotina. Queremos levar a Cora a outros sistemas de gestão e ampliar sua autonomia à medida que cada agência escolha quais tarefas delegar. Para avaliar o piloto, vamos comparar o tempo que a equipe leva para conferir uma venda com e sem a Cora, incluindo as correções.
 
+## Testes e entregas
+
+Cada pull request para a `main` passa pelo check **CI aprovado**. Mudanças da demo executam os testes em Windows com dados fictícios. Mudanças da landing executam lint, build e testes de navegador sobre o site gerado. Alterações nas dependências Python ou no empacotamento também geram e instalam o executável em um Windows limpo.
+
+A Vercel prepara a prévia da landing no pull request e publica a versão integrada à `main`. O workflow **Conferir landing publicada** acompanha o resultado da Vercel para aquele commit e abre o endereço público da Cora.
+
+Para preparar uma entrega Windows, crie uma tag de versão no commit testado da `main` e execute o [workflow de release](.github/workflows/windows-release.yml) a partir da `main`, informando a tag. Use o instalador anexado ao rascunho para fazer o [ensaio de criação e cancelamento](docs/specs/demonstracao-windows/aceite.md). Publique o mesmo rascunho depois da conferência. As credenciais do PaxPro e da OpenAI ficam no PC do ensaio.
+
 ## Documentação
 
 - [Especificações do piloto e critérios de aceite no Windows](docs/specs/README.md)
