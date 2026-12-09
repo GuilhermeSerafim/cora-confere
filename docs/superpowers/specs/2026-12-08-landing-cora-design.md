@@ -31,9 +31,9 @@ O benefício comercial segue como hipótese: o tempo dedicado à operação pode
 
 ## Componentes e continuidade
 
-Usar Next.js, React, TypeScript, Tailwind CSS e a estrutura do shadcn/ui. A Acai Travel é referência de composição, linguagem e ordem das seções. Os dois componentes escolhidos estão em [docs/prompt/components](../../prompt/components). Para a galeria de janelas, a proposta editorial é mostrar momentos do trabalho com a Cora depois da primeira conversa. A posição exata pode ser avaliada na composição da página.
+Usar Next.js, React, TypeScript, Tailwind CSS e a estrutura do shadcn/ui. A Acai Travel é referência de composição, linguagem e ordem das seções. Os dois componentes escolhidos estão em [docs/prompt/components](../../prompt/components).
 
-A galeria pode mostrar três perspectivas do mesmo caso fictício: o pedido da equipe, a decisão sobre o comprador e a venda conferida. Essa composição é uma proposta para a etapa visual. Preservar a passagem direta do filme para a conversa e manter a galeria fora do caminho obrigatório para solicitar a demonstração.
+A galeria entra depois da conversa e segue a [demonstração do autor](https://21st.dev/@dhxwhy/components/airplane-window-gallery). Exibir duas janelas com assentos, destinos e países, alternando as oito fotografias aéreas da referência em alta resolução. A entrada da seção inicia o passeio: levantar persianas, trocar a paisagem, ampliar e voltar à cabine. Oferecer pausa, repetição e interação manual, com retorno por clique ou Escape. Com movimento reduzido, a escolha da paisagem fica com o visitante. O CTA da conversa permanece acessível antes da galeria.
 
 O botão [Solicitar demonstração](https://wa.me/5511970349947?text=Oi%2C%20Guiler!%20Gostaria%20de%20agendar%20uma%20demonstra%C3%A7%C3%A3o%20da%20Cora%20para%20minha%20ag%C3%AAncia%20de%20viagens.) acompanha a conversa e pode ser acionado em qualquer etapa dela. O WhatsApp abre no número +55 11 97034-9947 com a mensagem abaixo. O visitante pode editá-la e decide quando enviar.
 

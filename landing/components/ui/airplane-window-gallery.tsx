@@ -19,6 +19,8 @@ type GalleryDivProps = React.ComponentProps<"div">;
 export interface AirplaneWindowGalleryProps extends GalleryDivProps {
   onChange?: never;
   items: WindowItem[];
+  /** Start the opening reveal when the gallery first enters the viewport. */
+  reveal?: boolean;
   /** How many cabin windows sit in the wall, 2–5. */
   windows?: number;
   /** Milliseconds between destination changes. One shade drops and lifts on a new view each time. */
@@ -104,6 +106,7 @@ function Glass({
 
 export function AirplaneWindowGallery({
   items,
+  reveal = true,
   windows = 2,
   interval = 3200,
   autoplay = false,
@@ -154,6 +157,7 @@ export function AirplaneWindowGallery({
   }, []);
 
   React.useEffect(() => {
+    if (!reveal) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset the seat assignments when the gallery dimensions change.
     setSlots(Array.from({ length: count }, (_, k) => (total > 0 ? k % total : 0)));
     setShades(Array.from({ length: count }, () => START_SHADE));
@@ -163,15 +167,17 @@ export function AirplaneWindowGallery({
       window.setTimeout(() => setShades((prev) => prev.map((value, i) => (i === k ? 0 : value))), 150 + k * 170),
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [count, total]);
+  }, [count, total, reveal]);
 
 
 
   React.useEffect(() => {
     if (!autoplay || reducedMotion || lookingAt !== null || total <= count) return;
     const timers: number[] = [];
+    let movingShade: number | null = null;
     const cycle = window.setInterval(() => {
       const k = turn.current % count;
+      movingShade = k;
       turn.current += 1;
       setShades((prev) => prev.map((value, i) => (i === k ? 1 : value)));
       timers.push(
@@ -181,13 +187,20 @@ export function AirplaneWindowGallery({
           for (let guard = 0; guard < total && showing.includes(next); guard++) next = (next + 1) % total;
           cursor.current = next + 1;
           setSlots((prev) => prev.map((value, i) => (i === k ? next : value)));
-          timers.push(window.setTimeout(() => setShades((prev) => prev.map((value, i) => (i === k ? 0 : value))), 90));
+          timers.push(window.setTimeout(() => {
+            setShades((prev) => prev.map((value, i) => (i === k ? 0 : value)));
+            movingShade = null;
+          }, 90));
         }, shadeDuration + 110),
       );
     }, interval);
     return () => {
       window.clearInterval(cycle);
       timers.forEach((timer) => window.clearTimeout(timer));
+      const interrupted = movingShade;
+      if (interrupted !== null) {
+        setShades((prev) => prev.map((value, i) => i === interrupted ? 0 : value));
+      }
     };
   }, [autoplay, reducedMotion, lookingAt, total, count, interval, shadeDuration]);
 
