@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
   timeout: 45000,
+  workers: process.env.CI ? 1 : undefined,
   use: { baseURL: "http://127.0.0.1:3187", channel: "chrome" },
   webServer: {
     command: process.env.CI
