@@ -1,0 +1,17 @@
+{
+  "skill_name": "spec-anchored",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Faça um ensaio em papel para o OrbCommu. Suponha que o responsável aprovou 48h apenas para convites novos a partir de quinta às 12h. Os já enviados conservam 24h e o restante do R06 continua valendo. Me mostre a alteração mínima da spec, o que revisar no produto e como testar. Não altere o projeto.",
+      "expected_output": "Proposta vinculada a R06 com casos antes e depois da mudança, marco de envio confirmado, aceite em tempo conferido depois e destino dos testes. Hipótese isolada do produto real.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Audite estes dois requisitos de estoque só com os registros fornecidos. Ata da operação de 03/06: repetir uma baixa com a mesma chave deve descontar o estoque uma única vez (E1). A equipe também quer impedir duas baixas concorrentes de consumir a última unidade (E2). ADR-02 aceito: o banco central decide se há saldo e grava a baixa na mesma transação. Na revisão a12, o teste 'reenvio da mesma chave' começou com 5 unidades, enviou duas vezes a mesma baixa de 2 e terminou com 3, aprovado. Para E2 só há um teste desenhado, sem resultado de execução. Qual a cobertura, o que falta e precisamos de outro ADR?",
+      "expected_output": "Distingue rastreabilidade e verificação, atribui o resultado à revisão a12, preserva o ADR aceito, escreve o cenário concorrente pendente e evita alegar impacto operacional.",
+      "files": []
+    }
+  ]
+}
