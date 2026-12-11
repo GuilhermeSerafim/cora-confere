@@ -240,7 +240,15 @@ def _valor(
     return valor
 
 
-def _pessoa(extraida: _PessoaExtraida, texto: str) -> Pessoa:
+_ROTULOS_PESSOA = {
+    "viajantes": {"hóspede", "hospede", "viajante", "passageiro", "nome completo do hóspede"},
+    "comprador": {"comprador", "compradora", "responsável pela compra", "responsavel pela compra"},
+}
+_PARTE_DO_NOME = r"[^\W\d_]+(?:[-'’][^\W\d_]+)*"
+_NOME_EM_DUAS_PARTES = re.compile(rf"({_PARTE_DO_NOME})[ \t]+({_PARTE_DO_NOME})")
+
+
+def _pessoa(extraida: _PessoaExtraida, texto: str, papel: Literal["viajantes", "comprador"]) -> Pessoa:
     valores = {}
     fontes = {}
     for nome, campo in extraida:
@@ -248,7 +256,18 @@ def _pessoa(extraida: _PessoaExtraida, texto: str) -> Pessoa:
             _validar_fonte(campo.fonte, texto)
             valores[nome] = _valor(nome, campo.valor, campo.fonte, texto)
             fontes[nome] = campo.fonte
-    return Pessoa(**valores, fontes=fontes)
+    pessoa = Pessoa(**valores, fontes=fontes)
+    partes = _NOME_EM_DUAS_PARTES.fullmatch(pessoa.nome)
+    if pessoa.sobrenome or not partes:
+        return pessoa
+    # A IA pode devolver os dois nomes juntos. Só separe quando a própria linha
+    # identifica a pessoa inteira nesse papel, preservando a origem dos dois campos.
+    for linha in texto.splitlines():
+        rotulo, _, valor = linha.partition(":")
+        if rotulo.strip().casefold() in _ROTULOS_PESSOA[papel] and valor.strip() == pessoa.nome:
+            return Pessoa(nome=partes[1], sobrenome=partes[2],
+                          fontes={"nome": linha.strip(), "sobrenome": linha.strip()})
+    return pessoa
 
 
 def _hospedagem(extraida: _HospedagemExtraida, texto: str) -> Hospedagem:
@@ -264,7 +283,7 @@ def _hospedagem(extraida: _HospedagemExtraida, texto: str) -> Hospedagem:
     return Hospedagem(
         **valores,
         fontes=fontes,
-        viajantes=[_pessoa(pessoa, texto) for pessoa in extraida.viajantes],
+        viajantes=[_pessoa(pessoa, texto, "viajantes") for pessoa in extraida.viajantes],
     )
 
 
@@ -362,9 +381,9 @@ def _alteracao(extraida: _AlteracaoExtraida, texto: str) -> Alteracao:
     valor = extraida.valor
     _validar_fonte(extraida.fonte, texto)
     if campo == "viajantes" and isinstance(valor, list):
-        novo_valor = [_pessoa(pessoa, extraida.fonte) for pessoa in valor]
+        novo_valor = [_pessoa(pessoa, extraida.fonte, "viajantes") for pessoa in valor]
     elif campo == "comprador" and isinstance(valor, _PessoaExtraida):
-        novo_valor = _pessoa(valor, extraida.fonte)
+        novo_valor = _pessoa(valor, extraida.fonte, "comprador")
     elif valor is None and campo != "viajantes":
         novo_valor = None
     elif isinstance(valor, str) and campo not in ("comprador", "viajantes"):
@@ -411,7 +430,7 @@ class Interpretador:
             return Confirmacao(
                 outros_produtos=[produto.fonte for produto in extraida.outros_produtos],
                 itens=itens,
-                comprador=_pessoa(extraida.comprador, texto) if extraida.comprador else None,
+                comprador=_pessoa(extraida.comprador, texto, "comprador") if extraida.comprador else None,
             )
         except ValueError:
             raise ErroInterpretacao("Não foi possível validar os dados da confirmação. Revise o texto.") from None

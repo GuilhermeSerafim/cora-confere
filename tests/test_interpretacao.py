@@ -40,6 +40,32 @@ def extrair(cliente_ia, dados, texto):
     return Interpretador(cliente, "modelo-teste").extrair(texto)
 
 
+@pytest.mark.parametrize("rotulo", ["Hóspede", "Hospede"])
+def test_nome_inteiro_em_um_campo_de_identificacao(cliente_ia, rotulo):
+    dados = confirmacao_api()
+    dados["itens"][0]["viajantes"] = [{"nome": campo("Teste Verbena"), "sobrenome": None}]
+    dados["comprador"] = {"nome": campo("Clara Nunes"), "sobrenome": None}
+    texto = (f"R-123 | Hotel Jardim | 10 a 13/01/2027 | R$ 840,00\n{rotulo}: Teste Verbena\n"
+             "Responsável pela compra: Clara Nunes")
+    confirmacao = extrair(cliente_ia, dados, texto)
+    viajante, = confirmacao.itens[0].viajantes
+    assert (viajante.nome, viajante.sobrenome) == ("Teste", "Verbena")
+    assert (confirmacao.comprador.nome, confirmacao.comprador.sobrenome) == ("Clara", "Nunes")
+    assert viajante.sobrenome in viajante.fontes["sobrenome"]
+
+
+def test_prenome_composto_sem_sobrenome_nao_herda_divisao_do_outro_papel(cliente_ia):
+    dados = confirmacao_api()
+    dados["itens"][0]["viajantes"] = [{"nome": campo("Ana Maria"), "sobrenome": None}]
+    dados["comprador"] = {"nome": campo("Ana Maria"), "sobrenome": None}
+    texto = ("R-123 | Hotel Jardim | 10 a 13/01/2027 | R$ 840,00\n"
+             "Primeiro nome do hóspede: Ana Maria\nResponsável pela compra: Ana Maria")
+    confirmacao = extrair(cliente_ia, dados, texto)
+    viajante, = confirmacao.itens[0].viajantes
+    assert (viajante.nome, viajante.sobrenome) == ("Ana Maria", None)
+    assert (confirmacao.comprador.nome, confirmacao.comprador.sobrenome) == ("Ana", "Maria")
+
+
 def test_extracao_preserva_papeis_e_ausencias(cliente_ia):
     dados = confirmacao_api()
     texto = "R-123 | Hotel Jardim | Ana | 10 a 13/01/2027 | Tarifa total R$ 840,00"
